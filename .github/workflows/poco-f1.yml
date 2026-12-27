@@ -12,6 +12,8 @@ env:
   PATCH_SHA256: 4f55d636d4fa2dfa64d4b0a6ff6e5902d63887324b2437947f8412c2af2cdbcf
   FIX_URL: https://envs.sh/AfjeHlzl.gz
   FIX_SHA256: 2e512e544cd9f12d33224e689e7e0d973d4a03a673e1cfb6d2a1bb8396b739a6
+  FIX2_URL: https://envs.sh/GwPyPK8M.gz
+  FIX2_SHA256: 006efd469e6c9532889003f7843540f72af0e27f670e8a744ecc5d0ab979cfe5
 
 jobs:
   apply:
@@ -50,6 +52,13 @@ jobs:
             git apply --whitespace=nowarn /tmp/poco-f1-fix.patch
             changed=1
           fi
+          if ! grep -q poco_memfd_create engine/host/plat/plat_android.c; then
+            get "$FIX2_URL" /tmp/poco-f1-fix2.patch.gz
+            echo "$FIX2_SHA256  /tmp/poco-f1-fix2.patch.gz" | sha256sum -c -
+            gunzip -c /tmp/poco-f1-fix2.patch.gz > /tmp/poco-f1-fix2.patch
+            git apply --whitespace=nowarn /tmp/poco-f1-fix2.patch
+            changed=1
+          fi
           if [ "$changed" = 0 ]; then echo "already applied"; exit 0; fi
           git status --short | head -80
           git add -A
@@ -72,6 +81,7 @@ jobs:
           set -e
           grep -q "getOrElse('29')" app/build.gradle
           test -f app/src/main/java/dev/peanuts/app/Api29.java
+          grep -q poco_memfd_create engine/host/plat/plat_android.c
           head -1 README.md
       - uses: actions/setup-java@v4
         with:
