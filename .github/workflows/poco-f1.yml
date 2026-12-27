@@ -8,7 +8,8 @@ permissions:
   contents: write
 
 env:
-  PATCH_URL: https://tmpfiles.org/dl/wjASx58rIdU8/poco-f1.patch.gz
+  PATCH_URL: https://envs.sh/mN2ESdKL.gz
+  PATCH_SHA256: 4f55d636d4fa2dfa64d4b0a6ff6e5902d63887324b2437947f8412c2af2cdbcf
 
 jobs:
   apply:
@@ -29,6 +30,7 @@ jobs:
             sleep 5
           done
           test "$ok" = 1
+          echo "$PATCH_SHA256  /tmp/poco-f1.patch.gz" | sha256sum -c -
           gunzip -c /tmp/poco-f1.patch.gz > /tmp/poco-f1.patch
           git config user.name "poco-f1"
           git config user.email "poco-f1@users.noreply.github.com"
