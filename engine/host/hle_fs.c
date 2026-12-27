@@ -1593,6 +1593,13 @@ HLE_FORCE("_ZN2nn2fs15GetFileOpenModeENS0_10FileHandleE", "fsp-srv; the open mod
 // again; the archive's size does not change, so its own tables stay valid. The result is served as a zstd frame of raw blocks from a memfd
 #ifdef DM_NUP_ZSTD
 #include <sys/mman.h>
+#if defined(__ANDROID__) && __ANDROID_API__ < 30
+#include <sys/syscall.h>
+// memfd_create(2) is API 30; the syscall exists on Android 10 kernels (4.9). If seccomp refuses it, labels_open() returns -1 and the font archive is served unchanged.
+static int lb_memfd_create(const char *name, unsigned int flags) { return (int)syscall(__NR_memfd_create, name, flags); }
+#else
+#define lb_memfd_create memfd_create
+#endif
 unsigned long long ZSTD_getFrameContentSize(const void *src, size_t src_size);
 static const uint8_t LB_KEY[4] = {0xa6, 0x01, 0x85, 0x02};
 static uint32_t lb_be32(const uint8_t *p) { return (uint32_t)p[0] << 24 | (uint32_t)p[1] << 16 | (uint32_t)p[2] << 8 | p[3]; }
@@ -1742,7 +1749,7 @@ static int labels_open(const char *path, int mode) {
         size_t len = dn - b * 131072 < 131072 ? dn - b * 131072 : 131072; uint32_t hd = (uint32_t)(len << 3) | (b + 1 == nb ? 1u : 0u);
         o[w++] = (uint8_t)hd; o[w++] = (uint8_t)(hd >> 8); o[w++] = (uint8_t)(hd >> 16); memcpy(o + w, a + b * 131072, len); w += len;
     }
-    fd = memfd_create("xbox-labels", MFD_CLOEXEC);   // an anonymous file for the patched archive
+    fd = lb_memfd_create("xbox-labels", MFD_CLOEXEC);   // an anonymous file for the patched archive
     if (fd < 0 || fd >= (int)sizeof g_fmode) { if (fd >= 0) close(fd); fd = -1; goto out; }
     for (size_t put = 0; put < w;) { ssize_t k = write(fd, o + put, w - put); if (k <= 0) { close(fd); fd = -1; goto out; } put += (size_t)k; }
     LOG("Xbox button labels: %s served with %s swapped in %d font(s)", path, labels_on() == 2 ? "X/Y" : "A/B and X/Y", nf);
