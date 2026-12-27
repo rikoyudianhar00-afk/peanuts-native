@@ -14,6 +14,8 @@ env:
   FIX_SHA256: 2e512e544cd9f12d33224e689e7e0d973d4a03a673e1cfb6d2a1bb8396b739a6
   FIX2_URL: https://envs.sh/GwPyPK8M.gz
   FIX2_SHA256: 006efd469e6c9532889003f7843540f72af0e27f670e8a744ecc5d0ab979cfe5
+  FIX3_URL: https://envs.sh/DsKyZ6IA.gz
+  FIX3_SHA256: b21a11f2bf36ad03f0c913d4298b3c2c2af2e144865199d032fc58ff79b6418e
 
 jobs:
   apply:
@@ -59,6 +61,13 @@ jobs:
             git apply --whitespace=nowarn /tmp/poco-f1-fix2.patch
             changed=1
           fi
+          if ! grep -q pn_window_bg app/src/main/res/drawable/pn_window_bg.xml 2>/dev/null; then
+            get "$FIX3_URL" /tmp/poco-f1-fix3.patch.gz
+            echo "$FIX3_SHA256  /tmp/poco-f1-fix3.patch.gz" | sha256sum -c -
+            gunzip -c /tmp/poco-f1-fix3.patch.gz > /tmp/poco-f1-fix3.patch
+            git apply --whitespace=nowarn /tmp/poco-f1-fix3.patch
+            changed=1
+          fi
           if [ "$changed" = 0 ]; then echo "already applied"; exit 0; fi
           git status --short | head -80
           git add -A
@@ -82,6 +91,9 @@ jobs:
           grep -q "getOrElse('29')" app/build.gradle
           test -f app/src/main/java/dev/peanuts/app/Api29.java
           grep -q poco_memfd_create engine/host/plat/plat_android.c
+          test -f app/src/main/res/drawable/pn_window_bg.xml
+          grep -q "@drawable/pn_window_bg" app/src/main/res/values/peanuts_theme.xml
+          grep -q "@drawable/pn_window_bg" app/src/main/res/values-night/peanuts_theme.xml
           head -1 README.md
       - uses: actions/setup-java@v4
         with:
@@ -124,31 +136,32 @@ jobs:
           set -e
           cd app
           echo "sdk.dir=$ANDROID_SDK_ROOT" > local.properties
-          ./gradlew --no-daemon -PnxApp=peanuts -PnxLabel="Peanuts Native Poco F1" -PnxPackStage="$RUNNER_TEMP/stagework/stage" -PnxVersion=0.2.3-pocof1 -PnxVersionCode=20301 apk
+          ./gradlew --no-daemon -PnxApp=peanuts -PnxLabel="Peanuts Native Poco F1" -PnxPackStage="$RUNNER_TEMP/stagework/stage" -PnxVersion=0.2.3-pocof1.1 -PnxVersionCode=20302 apk
           ls -la out/
       - name: Check APK (minSdk, label, arm64)
         run: |
           set -e
           "$ANDROID_SDK_ROOT/build-tools/36.0.0/aapt2" dump badging app/out/nxnative-android-peanuts.apk | grep -E "package:|sdkVersion|targetSdkVersion|application-label:|native-code" | head -12
           "$ANDROID_SDK_ROOT/build-tools/36.0.0/apksigner" verify --print-certs app/out/nxnative-android-peanuts.apk | head -4
-      - name: Publish release v-poco-f1
+      - name: Publish release v-poco-f1.1
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -e
           mkdir -p dist
-          cp app/out/nxnative-android-peanuts.apk dist/peanuts-native-poco-f1-0.2.3-pocof1-arm64.apk
-          (cd dist && sha256sum peanuts-native-poco-f1-0.2.3-pocof1-arm64.apk > SHA256SUMS.txt && cat SHA256SUMS.txt)
+          cp app/out/nxnative-android-peanuts.apk dist/peanuts-native-poco-f1-0.2.3-pocof1.1-arm64.apk
+          (cd dist && sha256sum peanuts-native-poco-f1-0.2.3-pocof1.1-arm64.apk > SHA256SUMS.txt && cat SHA256SUMS.txt)
           cat > "$RUNNER_TEMP/notes.md" <<'EOF'
           **Peanuts Native Poco F1** — fork tidak resmi untuk Xiaomi Poco F1 (beryllium: Snapdragon 845, Adreno 630, Android 10 stok / API 29, arm64, RAM 6-8 GB).
 
           - APK arm64-v8a, ditandatangani debug key, `minSdk 29`, `targetSdk 35`, label "Peanuts Native Poco F1".
+          - **0.2.3-pocof1.1**: memperbaiki force close saat start di Android 10 (API 29). `windowBackground` tema tidak lagi memakai `@color/pn_bg` (yang gagal di-inflate sebagai StateListDrawable di API 29), tetapi drawable shape `@drawable/pn_window_bg`. Pakai rilis ini, bukan v-poco-f1.
           - Launcher, library, settings, packer on-device, dan host generik ada di dalam APK.
           - Perubahan: minSdk 29 + lapisan kompatibilitas `Api29` (insets, system bars, display, vibrator, window bounds, All files access legacy), gate Android 13 dilonggarkan (Android 10-12 boleh dicoba dengan peringatan), default grafis SD845 (jendela 720p, render scale 0.5x, frame cap 30, soft textures, vegetasi off, shader cache persisten + prewarm 2 thread, shader dump debug off), judul/README fork.
           - **Belum diuji di HP fisik Poco F1.** Performa di SD845 belum tentu lancar. Game butuh Vulkan 1.3; driver sistem Android 10 Adreno 630 umumnya Vulkan 1.1, jadi kemungkinan perlu driver Turnip (Settings › GPU driver). Tidak ada driver yang dibundel.
           - Tidak berisi game, keys, atau firmware. Anda butuh dump game, `prod.keys`, dan firmware milik Anda sendiri.
           - Detail teknis: `peanuts-docs/development/android/POCO-F1.md`. GPL-3.0-or-later, fork dari igawa6/peanuts-native.
           EOF
-          gh release delete v-poco-f1 --yes --cleanup-tag 2>/dev/null || true
-          gh release create v-poco-f1 dist/peanuts-native-poco-f1-0.2.3-pocof1-arm64.apk dist/SHA256SUMS.txt --target poco-f1 --title "Peanuts Native Poco F1 — v0.2.3-pocof1 (Android 10 / API 29, arm64)" --notes-file "$RUNNER_TEMP/notes.md"
-          gh release view v-poco-f1 --json url,assets -q '.url, (.assets[] | .name + " " + (.size|tostring))'
+          gh release delete v-poco-f1.1 --yes --cleanup-tag 2>/dev/null || true
+          gh release create v-poco-f1.1 dist/peanuts-native-poco-f1-0.2.3-pocof1.1-arm64.apk dist/SHA256SUMS.txt --target poco-f1 --title "Peanuts Native Poco F1 — v0.2.3-pocof1.1 (fix crash start Android 10 / API 29, arm64)" --notes-file "$RUNNER_TEMP/notes.md"
+          gh release view v-poco-f1.1 --json url,assets -q '.url, (.assets[] | .name + " " + (.size|tostring))'
