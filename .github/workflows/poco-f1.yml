@@ -1,0 +1,126 @@
+name: poco-f1
+on:
+  push:
+    branches: [poco-f1]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  PATCH_URL: https://tmpfiles.org/dl/wjASx58rIdU8/poco-f1.patch.gz
+
+jobs:
+  apply:
+    name: Apply Poco F1 fork patch
+    if: ${{ !contains(github.event.head_commit.message, '[poco-f1-applied]') }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: poco-f1
+      - name: Apply patch and push to poco-f1
+        run: |
+          set -euo pipefail
+          ok=0
+          for i in 1 2 3 4 5 6; do
+            if curl -fsSL --max-time 60 -o /tmp/poco-f1.patch.gz "$PATCH_URL"; then ok=1; break; fi
+            sleep 5
+          done
+          test "$ok" = 1
+          gunzip -c /tmp/poco-f1.patch.gz > /tmp/poco-f1.patch
+          git config user.name "poco-f1"
+          git config user.email "poco-f1@users.noreply.github.com"
+          git apply --whitespace=nowarn /tmp/poco-f1.patch
+          git status --short | head -80
+          git add -A
+          git commit -m "Poco F1 fork: Android 10 (API 29) support, SD845 graphics defaults, fork README [poco-f1-applied]"
+          git push origin HEAD:refs/heads/poco-f1
+
+  build:
+    name: Build arm64 APK and publish release
+    needs: apply
+    if: ${{ always() && (needs.apply.result == 'success' || needs.apply.result == 'skipped') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: poco-f1
+      - name: Check the fork changes are present
+        run: |
+          set -e
+          grep -q "getOrElse('29')" app/build.gradle
+          test -f app/src/main/java/dev/peanuts/app/Api29.java
+          head -1 README.md
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Install tools (zsh, fonttools, Android cmdline-tools)
+        run: |
+          set -e
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq zsh >/dev/null
+          pip3 install --break-system-packages --quiet fonttools
+          curl -fsSL -o /tmp/cmdline-tools.zip https://dl.google.com/android/repository/commandlinetools-linux-13114758_latest.zip
+          mkdir -p "$ANDROID_SDK_ROOT/cmdline-tools"
+          unzip -q -o /tmp/cmdline-tools.zip -d "$ANDROID_SDK_ROOT/cmdline-tools"
+          mv "$ANDROID_SDK_ROOT/cmdline-tools/cmdline-tools" "$ANDROID_SDK_ROOT/cmdline-tools/latest" 2>/dev/null || true
+          yes | "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
+          "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" "cmake;3.22.1" "ndk;28.2.13676358" >/dev/null
+          echo "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          echo "$ANDROID_SDK_ROOT/cmake/3.22.1/bin" >> "$GITHUB_PATH"
+      - name: Rust toolchain for crates
+        run: |
+          set -e
+          cd crates
+          rustup show
+          rustc --version
+          cd ..
+      - name: Large tables from git history
+        run: python3 scripts/tables.py get
+      - name: On-device packer stage (CPython, translator, SPIRV-Tools)
+        run: |
+          set -e
+          export ANDROID_NDK_HOME="$ANDROID_SDK_ROOT/ndk/28.2.13676358"
+          export MSBuildEnableWorkloadResolver=false
+          zsh scripts/ondevice-stage.sh "$RUNNER_TEMP/stagework" all
+      - name: Build signed debug APK (minSdk 29, arm64-v8a)
+        run: |
+          set -e
+          cd app
+          echo "sdk.dir=$ANDROID_SDK_ROOT" > local.properties
+          ./gradlew --no-daemon -PnxApp=peanuts -PnxLabel="Peanuts Native Poco F1" -PnxPackStage="$RUNNER_TEMP/stagework/stage" -PnxVersion=0.2.3-pocof1 -PnxVersionCode=20301 apk
+          ls -la out/
+      - name: Check APK (minSdk, label, arm64)
+        run: |
+          set -e
+          "$ANDROID_SDK_ROOT/build-tools/36.0.0/aapt2" dump badging app/out/nxnative-android-peanuts.apk | grep -E "package:|sdkVersion|targetSdkVersion|application-label:|native-code" | head -12
+          "$ANDROID_SDK_ROOT/build-tools/36.0.0/apksigner" verify --print-certs app/out/nxnative-android-peanuts.apk | head -4
+      - name: Publish release v-poco-f1
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          mkdir -p dist
+          cp app/out/nxnative-android-peanuts.apk dist/peanuts-native-poco-f1-0.2.3-pocof1-arm64.apk
+          (cd dist && sha256sum peanuts-native-poco-f1-0.2.3-pocof1-arm64.apk > SHA256SUMS.txt && cat SHA256SUMS.txt)
+          cat > "$RUNNER_TEMP/notes.md" <<'EOF'
+          **Peanuts Native Poco F1** — fork tidak resmi untuk Xiaomi Poco F1 (beryllium: Snapdragon 845, Adreno 630, Android 10 stok / API 29, arm64, RAM 6-8 GB).
+
+          - APK arm64-v8a, ditandatangani debug key, `minSdk 29`, `targetSdk 35`, label "Peanuts Native Poco F1".
+          - Launcher, library, settings, packer on-device, dan host generik ada di dalam APK.
+          - Perubahan: minSdk 29 + lapisan kompatibilitas `Api29` (insets, system bars, display, vibrator, window bounds, All files access legacy), gate Android 13 dilonggarkan (Android 10-12 boleh dicoba dengan peringatan), default grafis SD845 (jendela 720p, render scale 0.5x, frame cap 30, soft textures, vegetasi off, shader cache persisten + prewarm 2 thread, shader dump debug off), judul/README fork.
+          - **Belum diuji di HP fisik Poco F1.** Performa di SD845 belum tentu lancar. Game butuh Vulkan 1.3; driver sistem Android 10 Adreno 630 umumnya Vulkan 1.1, jadi kemungkinan perlu driver Turnip (Settings › GPU driver). Tidak ada driver yang dibundel.
+          - Tidak berisi game, keys, atau firmware. Anda butuh dump game, `prod.keys`, dan firmware milik Anda sendiri.
+          - Detail teknis: `peanuts-docs/development/android/POCO-F1.md`. GPL-3.0-or-later, fork dari igawa6/peanuts-native.
+          EOF
+          gh release delete v-poco-f1 --yes --cleanup-tag 2>/dev/null || true
+          gh release create v-poco-f1 dist/peanuts-native-poco-f1-0.2.3-pocof1-arm64.apk dist/SHA256SUMS.txt --target poco-f1 --title "Peanuts Native Poco F1 — v0.2.3-pocof1 (Android 10 / API 29, arm64)" --notes-file "$RUNNER_TEMP/notes.md"
+          gh release view v-poco-f1 --json url,assets -q '.url, (.assets[] | .name + " " + (.size|tostring))'
