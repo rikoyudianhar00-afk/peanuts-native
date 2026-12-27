@@ -10,10 +10,12 @@ permissions:
 env:
   PATCH_URL: https://envs.sh/mN2ESdKL.gz
   PATCH_SHA256: 4f55d636d4fa2dfa64d4b0a6ff6e5902d63887324b2437947f8412c2af2cdbcf
+  FIX_URL: https://envs.sh/AfjeHlzl.gz
+  FIX_SHA256: 2e512e544cd9f12d33224e689e7e0d973d4a03a673e1cfb6d2a1bb8396b739a6
 
 jobs:
   apply:
-    name: Apply Poco F1 fork patch
+    name: Apply Poco F1 fork patches
     if: ${{ !contains(github.event.head_commit.message, '[poco-f1-applied]') }}
     runs-on: ubuntu-24.04
     steps:
@@ -21,20 +23,34 @@ jobs:
         with:
           fetch-depth: 0
           ref: poco-f1
-      - name: Apply patch and push to poco-f1
+      - name: Apply patches and push to poco-f1
         run: |
           set -euo pipefail
-          ok=0
-          for i in 1 2 3 4 5 6; do
-            if curl -fsSL --max-time 60 -o /tmp/poco-f1.patch.gz "$PATCH_URL"; then ok=1; break; fi
-            sleep 5
-          done
-          test "$ok" = 1
-          echo "$PATCH_SHA256  /tmp/poco-f1.patch.gz" | sha256sum -c -
-          gunzip -c /tmp/poco-f1.patch.gz > /tmp/poco-f1.patch
           git config user.name "poco-f1"
           git config user.email "poco-f1@users.noreply.github.com"
-          git apply --whitespace=nowarn /tmp/poco-f1.patch
+          changed=0
+          get() {
+            for i in 1 2 3 4 5 6; do
+              if curl -fsSL --max-time 60 -o "$2" "$1"; then return 0; fi
+              sleep 5
+            done
+            return 1
+          }
+          if ! test -f app/src/main/java/dev/peanuts/app/Api29.java; then
+            get "$PATCH_URL" /tmp/poco-f1.patch.gz
+            echo "$PATCH_SHA256  /tmp/poco-f1.patch.gz" | sha256sum -c -
+            gunzip -c /tmp/poco-f1.patch.gz > /tmp/poco-f1.patch
+            git apply --whitespace=nowarn /tmp/poco-f1.patch
+            changed=1
+          fi
+          if ! grep -q lb_memfd_create engine/host/hle_fs.c; then
+            get "$FIX_URL" /tmp/poco-f1-fix.patch.gz
+            echo "$FIX_SHA256  /tmp/poco-f1-fix.patch.gz" | sha256sum -c -
+            gunzip -c /tmp/poco-f1-fix.patch.gz > /tmp/poco-f1-fix.patch
+            git apply --whitespace=nowarn /tmp/poco-f1-fix.patch
+            changed=1
+          fi
+          if [ "$changed" = 0 ]; then echo "already applied"; exit 0; fi
           git status --short | head -80
           git add -A
           git commit -m "Poco F1 fork: Android 10 (API 29) support, SD845 graphics defaults, fork README [poco-f1-applied]"
