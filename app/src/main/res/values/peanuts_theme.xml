@@ -9,7 +9,7 @@
         <item name="android:colorAccent">@color/pn_accent</item>
         <item name="android:colorControlActivated">@color/pn_accent</item>
         <item name="android:colorBackground">@color/pn_bg</item>
-        <item name="android:windowBackground">@color/pn_bg</item>
+        <item name="android:windowBackground">@drawable/pn_window_bg</item>
         <item name="android:textColorPrimary">@color/pn_text</item>
         <item name="android:textColorSecondary">@color/pn_text_2</item>
         <item name="android:statusBarColor">@android:color/transparent</item>

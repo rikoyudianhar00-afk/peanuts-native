@@ -7,9 +7,43 @@ arm64, RAM 6-8 GB) dan apa yang belum bisa diverifikasi tanpa HP fisik.
 
 - Diverifikasi di lingkungan build: APK arm64-v8a ter-build dan tertandatangani debug key; `minSdkVersion 29`; label
   "Peanuts Native Poco F1"; berisi launcher, `libnxhost.so` (generic host), packer on-device, dan `libpeanuts_pack.so`.
+- Rilis `0.2.3-pocof1` (tag `v-poco-f1`) dilaporkan **force close saat dibuka di Poco F1 Android 10 stok** dengan
+  `Resources$NotFoundException` untuk `color/pn_bg` sebagai `windowBackground`. Perbaikannya ada di `0.2.3-pocof1.1`
+  (tag `v-poco-f1.1`). Lihat bagian "Perbaikan 0.2.3-pocof1.1" di bawah.
 - **Tidak diverifikasi**: menjalankan APK di Android 10 (API 29) sungguhan; membuka launcher, library, settings, importer,
   save; men-build game di perangkat; menjalankan game di Adreno 630 dengan driver sistem maupun Turnip; performa dan suhu.
   Lingkungan build tidak punya emulator, HP, dump game, keys, atau firmware.
+
+## Perbaikan 0.2.3-pocof1.1: crash start di API 29 (window background)
+
+**Gejala:** APK `0.2.3-pocof1` langsung force close di Poco F1 Android 10 (`MainActivity.onCreate` → `setContentView`):
+`android.content.res.Resources$NotFoundException: Drawable dev.nxnative.android.peanuts:color/pn_bg` dengan penyebab
+`StateListDrawable.inflateChildElements`: `<item> tag requires a 'drawable' attribute or child tag defining a drawable`.
+
+**Akar masalah:** `Theme.Peanuts` (`res/values/peanuts_theme.xml` dan `res/values-night/peanuts_theme.xml`) memakai
+`android:windowBackground = @color/pn_bg`. Di fork ini `res/color/pn_bg.xml` (dan `res/color-night/pn_bg.xml`) adalah color
+state list berisi `<item android:color="?attr/pnBg" />` (penanda tema agar tema aplikasi bisa diganti saat runtime). Di
+Android 10 (API 29), referensi `@color` yang dipakai sebagai `windowBackground` di-inflate sebagai drawable lewat
+`StateListDrawable`, dan `StateListDrawable` menolak `<item>` yang hanya berisi `android:color` (butuh `android:drawable`).
+Di Android yang lebih baru jalur ColorStateList sebagai drawable ini ditangani; di API 29 tidak.
+
+**Perubahan:**
+
+- `res/drawable/pn_window_bg.xml` (baru): `<shape>` solid dengan `<solid android:color="?attr/pnBg" />`. Atribut tema di
+dalam `GradientDrawable` di-resolve dengan tema activity (yang sudah dipasang `PeanutsColors` oleh `ThemeStart`), jadi warna
+latar jendela tetap mengikuti tema pilihan dan aman di API 29.
+- `res/values/peanuts_theme.xml` dan `res/values-night/peanuts_theme.xml`: `android:windowBackground` diubah dari
+`@color/pn_bg` ke `@drawable/pn_window_bg`.
+- `res/color/pn_*.xml` tidak diubah: nilainya tetap color state list dengan `?attr/pn*` supaya tema runtime
+(`Classic`, `Aurora`, `Paper`, `Lens`, dst.) tetap berlaku. Pemakaian di Java (`Ui.col`, `PUi.col`, `c.getColor(R.color.pn_*)`,
+`ThemePage` dengan `getColor(id, theme)`) membaca lewat `ColorStateList` dengan tema (`Context.getColor` →
+`Resources.getColorStateList(id, theme)`), bukan lewat `Drawable`/`StateListDrawable`, sehingga referensi tema di-resolve di
+API 29. `Theme.Peanuts.Dialog` sudah memakai drawable (`@drawable/pn_dialog_bg`, `@drawable/pn_parts_dialog`) yang warnanya
+`<solid android:color="@color/pn_*" />` dan dibaca sebagai `ColorStateList`, bukan `StateListDrawable`.
+- Tidak ada `windowBackground` lain di resource yang memakai `@color/pn_*` (sudah dicek dengan pencarian `@color/pn_`).
+
+**Belum terverifikasi:** perilaku di HP Poco F1 fisik (crash berikutnya setelah window background lolos, pemilihan tema di
+Android 10, dialog, dsb.). Lingkungan build hanya memverifikasi kompilasi resource dan isi APK.
 
 ## Yang diubah (ringkas)
 
@@ -41,6 +75,8 @@ arm64, RAM 6-8 GB) dan apa yang belum bisa diverifikasi tanpa HP fisik.
    - `DM_VK_PCACHE=<files>/vk_pipelines-poco-f1.bin` (cache pipeline persisten di folder file aplikasi), `DM_VK_PREWARM=2`.
    - `DM_NVN_SHDUMP` hanya bila toggle debug "Shader dump (debug)" di Game settings › Advanced dinyalakan (default mati).
 7. `PackService.java`: `setForegroundServiceBehavior` (API 30) dijaga dengan `SDK_INT >= 30`.
+8. `res/drawable/pn_window_bg.xml`, `values/peanuts_theme.xml`, `values-night/peanuts_theme.xml`: perbaikan crash
+   `windowBackground` di API 29 (lihat bagian "Perbaikan 0.2.3-pocof1.1").
 
 ## Yang berisiko / belum terverifikasi di Android 10
 

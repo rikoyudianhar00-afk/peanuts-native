@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Poco F1 fork: the window's ground as a shape drawable. On Android 10 (API 29) a @color resource that is a theme-attribute selector
+     (res/color/pn_bg.xml) is inflated as a StateListDrawable when used as windowBackground, and StateListDrawable rejects an <item>
+     that has only android:color. A solid shape reads ?attr/pnBg with the activity's theme and works on Android 10 and newer. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="?attr/pnBg" />
+</shape>
