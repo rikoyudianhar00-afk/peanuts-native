@@ -31,7 +31,7 @@ public final class TouchEditor extends Activity {
         if (!GameOrientation.fixedLandscape(b.width(), b.height(), getResources().getDisplayMetrics().density, Prefs.rotationAuto(this)))
             setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);   // the manifest's sensorLandscape is for a phone, as GameActivity's
         getWindow().getAttributes().layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
-        getWindow().setDecorFitsSystemWindows(false);
+        dev.peanuts.app.Api29.edgeToEdge(getWindow());
         controls = TouchControls.withoutHost(this);
         String titleId = getIntent().getStringExtra("title_id");
         if (titleId != null) controls.setGame(titleId);   // a game's page: its own layout first

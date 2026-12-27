@@ -44,13 +44,13 @@ public final class GameScreen extends Presentation {
         if (d == null || game.isFinishing() || game.isDestroyed()) return null;
         name = gameName == null ? "" : gameName;
         if (!iconOf.equals(titleId)) { iconOf = titleId; icon = null; }   // another game in this process
-        if (shown != null && shown.getDisplay() != null && shown.getDisplay().getDisplayId() != d.getDisplayId()) close();
+        if (shown != null && dev.peanuts.app.Api29.display(shown) != null && dev.peanuts.app.Api29.display(shown).getDisplayId() != d.getDisplayId()) close();
         mode = m;
         if (shown == null) {
             Motion.refresh(game);
             try { shown = new GameScreen(game, d); shown.show(); }
             catch (RuntimeException e) { shown = null; return e; }
-            BackgroundFlow.field(game.getDisplay(), d);
+            BackgroundFlow.field(dev.peanuts.app.Api29.display(game), d);
             if (icon == null) loadIcon(game, titleId);
         }
         shown.apply();
@@ -85,7 +85,7 @@ public final class GameScreen extends Presentation {
     public static boolean statsShowing() {
         GameScreen s = shown;
         if (s == null || s.stats == null) return false;
-        Display d = s.getDisplay();
+        Display d = dev.peanuts.app.Api29.display(s);
         return GameStats.hidesTop(true, mode == PLAYING, s.stats.getVisibility() == android.view.View.VISIBLE, s.isShowing(), d != null && d.getState() != Display.STATE_OFF);
     }
 
@@ -114,7 +114,7 @@ public final class GameScreen extends Presentation {
         super.onCreate(saved);
         Themes.apply(getContext());   // the chosen theme: a presentation's context starts from the display's, not the game's
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM);   // the game keeps the controller; a keyboard goes over this window (CompanionPage)
-        getWindow().setDecorFitsSystemWindows(false);
+        dev.peanuts.app.Api29.edgeToEdge(getWindow());
         getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(PUi.col(getContext(), R.color.pn_bg)));
         boolean menuHere = dev.peanuts.ingame.BottomMenu.on(getContext());   // a swipe up from the bottom edge opens the in-game menu here (BottomMenu.edgeRoot)
         root = menuHere ? dev.peanuts.ingame.BottomMenu.edgeRoot(getContext()) : new FrameLayout(getContext());

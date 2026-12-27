@@ -94,8 +94,8 @@ public final class LocalPage {
         }
         max = PUi.dp(a, wide ? 1100 : 640);
         root.setOnApplyWindowInsetsListener((v, in) -> {   // clear of the bars, a cutout and the keyboard; a readable width on a wide screen
-            Insets i = in.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
-            int ime = in.getInsets(WindowInsets.Type.ime()).bottom;
+            Insets i = dev.peanuts.app.Api29.insets(in, dev.peanuts.app.Api29.BARS | dev.peanuts.app.Api29.CUTOUT);
+            int ime = dev.peanuts.app.Api29.insets(in, dev.peanuts.app.Api29.IME).bottom;
             int gutter = PUi.dp(a, cf.screenWidthDp < 360 ? 16 : 20);
             int width = v.getWidth() > 0 ? v.getWidth() : a.getResources().getDisplayMetrics().widthPixels;
             int s = Math.max(gutter, (width - i.left - i.right - max) / 2);
@@ -105,7 +105,7 @@ public final class LocalPage {
         d.setContentView(root);
         Window w = d.getWindow();
         if (w != null) {
-            w.setDecorFitsSystemWindows(false);   // edge to edge on every Android: the insets are the page's own (as PUi.page)
+            dev.peanuts.app.Api29.edgeToEdge(w);   // edge to edge on every Android: the insets are the page's own (as PUi.page)
             w.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);   // the code field's keyboard: the page's padding makes room
             dev.peanuts.ui.SystemBars.watch(w);   // a whole window of its own: the bars as on the page under it
         }

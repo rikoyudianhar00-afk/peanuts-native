@@ -55,7 +55,7 @@ final class Readiness {
     /** What the host needs or uses whatever the game: vka_dev.c stops without the first ones (Vulkan 1.3, the queue, timeline semaphores, dynamic rendering), and without
      *  placed memory maps, update-after-bind texture tables or a swapchain it runs but draws or shows nothing (its [RED] lines say so) */
     static final List<Req> HOST = Collections.unmodifiableList(List.of(
-            new Req(true, "android.sdk", "33", "Android 13 or newer: games need it (the app itself runs on Android 12)"),   // Android 12 (the reason shows only when the row fails, below API 33)
+            new Req(true, "android.sdk", "29", "Android 10 or newer: Poco F1 fork (games on Android 10-12 are untested; a Vulkan 1.3 Turnip driver is recommended)"),   // Poco F1 fork: was 33; the gate now only fails below Android 10 and warns below 13
             new Req(true, "vk.instance", "1.3", "Vulkan 1.3 loader: the graphics replay is written for Vulkan 1.3"),
             new Req(true, "vk.api", "1.3", "Vulkan 1.3 GPU driver: the graphics replay is written for Vulkan 1.3"),
             new Req(true, "queue.graphicsCompute", "1", "A graphics and compute queue: everything is submitted to one such queue"),
@@ -159,7 +159,10 @@ final class Readiness {
 
             boolean ok = have != null && compare(have, r.min) >= 0;
             String shown = have == null ? "not reported" : "reports " + have;
-            if (ok) out.add(new Check(r.title, Status.PASS, "Present (" + label(r.fact) + " " + have + ", needs " + r.min + ").", null));
+            if (ok && r.fact.equals("android.sdk") && compare(have, "33") < 0)
+                // Poco F1 fork: allowed, with a warning on Android 10-12 (untested there)
+                out.add(new Check(r.title, Status.WARNING, "Present, untested (Android SDK " + have + ", needs 33): Android 10-12 may stop or draw wrongly in a game. A Turnip Vulkan 1.3 driver (Settings \u203a GPU driver) may help; the rest of the app works.", null, r.fact));
+            else if (ok) out.add(new Check(r.title, Status.PASS, "Present (" + label(r.fact) + " " + have + ", needs " + r.min + ").", null));
             else {
                 if (r.required) { failed.add(r.fact); failed.add("title " + r.title); }
                 String msg = (r.required ? "This device lacks it; this game needs it. " : "Missing: this game runs without it, with less. ")

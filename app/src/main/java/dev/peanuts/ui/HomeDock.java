@@ -129,7 +129,7 @@ final class HomeDock extends FrameLayout {
         });
         // above the navigation bar, and above the keyboard while it is up
         setOnApplyWindowInsetsListener((v, in) -> {
-            Insets bars = in.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout()), ime = in.getInsets(WindowInsets.Type.ime());
+            Insets bars = dev.peanuts.app.Api29.insets(in, dev.peanuts.app.Api29.BARS | dev.peanuts.app.Api29.CUTOUT), ime = dev.peanuts.app.Api29.insets(in, dev.peanuts.app.Api29.IME);
             bottomInset = bars.bottom;
             if (topInset != bars.top) { topInset = bars.top; if (pinned != null) ((FrameLayout.LayoutParams) pinned.getLayoutParams()).topMargin = topInset; }
             imeInset = ime.bottom;
@@ -344,7 +344,7 @@ final class HomeDock extends FrameLayout {
             b.setOnApplyWindowInsetsListener((v, in) -> {
                 HomeDock d = of(frame);
                 int dockRoom = d != null && d.getVisibility() == VISIBLE ? PUi.dp(c, 88) : 0;
-                ((FrameLayout.LayoutParams) v.getLayoutParams()).bottomMargin = in.getInsets(WindowInsets.Type.systemBars()).bottom + PUi.dp(c, 14) + dockRoom;
+                ((FrameLayout.LayoutParams) v.getLayoutParams()).bottomMargin = dev.peanuts.app.Api29.insets(in, dev.peanuts.app.Api29.BARS).bottom + PUi.dp(c, 14) + dockRoom;
                 v.requestLayout();
                 return in;
             });

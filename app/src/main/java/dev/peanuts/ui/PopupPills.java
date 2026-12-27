@@ -119,7 +119,7 @@ final class PopupPills {
             FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
                     Gravity.TOP | Gravity.CENTER_HORIZONTAL);
             WindowInsets wi = ((View) layer.getParent()).getRootWindowInsets();
-            lp.topMargin = (wi == null ? 0 : wi.getInsets(WindowInsets.Type.statusBars() | WindowInsets.Type.displayCutout()).top) + PUi.dp(a, 12);
+            lp.topMargin = (wi == null ? 0 : dev.peanuts.app.Api29.insets(wi, dev.peanuts.app.Api29.STATUS | dev.peanuts.app.Api29.CUTOUT).top) + PUi.dp(a, 12);
             layer.addView(pill, lp);
             layer.bringToFront();
         } else pill.addView(r, 0);   // the newest on top, the shape grows down

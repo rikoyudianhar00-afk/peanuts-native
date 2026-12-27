@@ -47,8 +47,7 @@ final class PressHaptics {
     }
 
     static Vibrator vibrator(Context c) {
-        VibratorManager m = (VibratorManager) c.getSystemService(Context.VIBRATOR_MANAGER_SERVICE);
-        Vibrator v = m != null ? m.getDefaultVibrator() : null;
+        Vibrator v = dev.peanuts.app.Api29.vibrator(c);
         return v != null && v.hasVibrator() ? v : null;
     }
 

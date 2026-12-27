@@ -326,7 +326,7 @@ public final class ReadinessActivity extends Activity {
                         : f.getName() + " cannot be used: " + e.getMessage(), null);
             }
         }
-        if (GameFile.gone(f.exists(), Environment.isExternalStorageManager() || CopyPlan.inApp(AppStorage.root(c), g.gameDir)))
+        if (GameFile.gone(f.exists(), dev.peanuts.app.Api29.allFiles() || CopyPlan.inApp(AppStorage.root(c), g.gameDir)))
             return new Readiness.Check("Game files", Readiness.Status.FAIL, GameFile.goneText(f.getName()) + " (" + f + "; its card's button picks it.)", null);
         if (Nup.isNup(f)) {
             try {
@@ -396,7 +396,7 @@ public final class ReadinessActivity extends Activity {
         am.getMemoryInfo(m);
         l.add(new Readiness.Check("Memory", Readiness.Status.INFO, String.format(Locale.ROOT, "%.1f GiB as Android reports it (less than the label), %.1f GiB free now%s.",
                 m.totalMem / (double) (1L << 30), m.availMem / (double) (1L << 30), m.lowMemory ? ", which Android counts as low" : ""), null));
-        boolean access = Environment.isExternalStorageManager();
+        boolean access = dev.peanuts.app.Api29.allFiles();
         l.add(new Readiness.Check("All files access", access ? Readiness.Status.PASS : Readiness.Status.WARNING,   // games copied into the app (GameCopy) run without it
                 access ? "Granted." : "Not granted: the app reads .nup files picked with the file picker and dump folders copied into it, not a dump folder elsewhere "
                         + "on the phone.", "access"));

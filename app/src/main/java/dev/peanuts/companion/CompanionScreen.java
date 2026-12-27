@@ -43,16 +43,12 @@ public final class CompanionScreen extends Activity {
         current = this;
         Window w = getWindow();
         w.addFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE);
-        w.setDecorFitsSystemWindows(false);
+        dev.peanuts.app.Api29.edgeToEdge(w);
         edgeToEdge(w);
         View black = new View(this);
         black.setBackgroundColor(Color.BLACK);
         setContentView(black);
-        WindowInsetsController bars = w.getInsetsController();
-        if (bars != null) {
-            bars.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
-            bars.hide(WindowInsets.Type.systemBars());
-        }
+        dev.peanuts.app.Api29.hideBars(w);
         panel = new Dialog(this, android.R.style.Theme_DeviceDefault_NoActionBar_Fullscreen) {
             @Override public boolean dispatchTouchEvent(MotionEvent e) {
                 if (e.getActionMasked() == MotionEvent.ACTION_DOWN) Companion.screenTouched();   // this display back on top where only the top one has a focused window
@@ -64,7 +60,7 @@ public final class CompanionScreen extends Activity {
         p.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT);
         p.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
         p.setWindowAnimations(0);
-        p.setDecorFitsSystemWindows(false);
+        dev.peanuts.app.Api29.edgeToEdge(p);
         edgeToEdge(p);
         panel.setCancelable(false);
         content(getIntent());

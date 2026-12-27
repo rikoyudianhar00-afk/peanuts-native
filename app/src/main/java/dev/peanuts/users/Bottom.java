@@ -45,7 +45,7 @@ public final class Bottom implements DisplayManager.DisplayListener {
         // down, below it (a phone) above the navigation bar
         boolean beside = a.getResources().getConfiguration().screenWidthDp >= 600;
         inline.setOnApplyWindowInsetsListener((v, ins) -> {
-            android.graphics.Insets s = ins.getInsets(android.view.WindowInsets.Type.systemBars() | android.view.WindowInsets.Type.displayCutout());
+            android.graphics.Insets s = dev.peanuts.app.Api29.insets(ins, dev.peanuts.app.Api29.BARS | dev.peanuts.app.Api29.CUTOUT);
             v.setPadding(beside ? 0 : s.left, beside ? s.top : 0, s.right, s.bottom);
             return ins;
         });
@@ -77,7 +77,7 @@ public final class Bottom implements DisplayManager.DisplayListener {
 
     private void place() {
         Display d = started ? second() : null;
-        if (panel != null && (d == null || panel.getDisplay() == null || panel.getDisplay().getDisplayId() != d.getDisplayId())) { panel.dismiss(); panel = null; flowOff(); }
+        if (panel != null && (d == null || dev.peanuts.app.Api29.display(panel) == null || dev.peanuts.app.Api29.display(panel).getDisplayId() != d.getDisplayId())) { panel.dismiss(); panel = null; flowOff(); }
         if (d != null && content != null) {
             inline.removeAllViews();
             inline.setVisibility(View.GONE);
@@ -87,7 +87,7 @@ public final class Bottom implements DisplayManager.DisplayListener {
             }
             if (panel != null) {
                 // both screens one background, as the launcher's own bottom screen makes it: the peanuts leaving the top screen come in at the bottom one
-                if (flowWas == null && a.getDisplay() != null) flowWas = BackgroundFlow.push(a.getDisplay(), d);
+                if (flowWas == null && dev.peanuts.app.Api29.display(a) != null) flowWas = BackgroundFlow.push(dev.peanuts.app.Api29.display(a), d);
                 panel.put(content.build(panel.getContext()));
                 return;
             }
@@ -111,7 +111,7 @@ public final class Bottom implements DisplayManager.DisplayListener {
      */
     private static Display second(Activity a, DisplayManager dm) {
         if (dm == null || !dev.peanuts.PeanutsPrefs.bottomScreen(a)) return null;
-        int own = a.getDisplay() != null ? a.getDisplay().getDisplayId() : Display.DEFAULT_DISPLAY;
+        int own = dev.peanuts.app.Api29.display(a) != null ? dev.peanuts.app.Api29.display(a).getDisplayId() : Display.DEFAULT_DISPLAY;
         Map<Integer, Display> all = new LinkedHashMap<>();
         for (Display d : dm.getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION)) all.put(d.getDisplayId(), d);
         for (Display d : dm.getDisplays()) all.put(d.getDisplayId(), d);
@@ -121,7 +121,7 @@ public final class Bottom implements DisplayManager.DisplayListener {
 
     @Override public void onDisplayAdded(int id) { place(); }
     @Override public void onDisplayRemoved(int id) { place(); }
-    @Override public void onDisplayChanged(int id) { if (panel != null && panel.getDisplay() != null && panel.getDisplay().getDisplayId() == id) place(); }
+    @Override public void onDisplayChanged(int id) { if (panel != null && dev.peanuts.app.Api29.display(panel) != null && dev.peanuts.app.Api29.display(panel).getDisplayId() == id) place(); }
 
     /** The window on the second screen: the app's background, its peanuts, the page's content over them; it never takes the controller */
     private static final class Panel extends Presentation {
@@ -134,7 +134,7 @@ public final class Bottom implements DisplayManager.DisplayListener {
             super.onCreate(saved);
             dev.peanuts.ui.Themes.apply(getContext());   // the chosen theme: a presentation's context starts from the display's
             getWindow().addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM);   // a keyboard goes over this window (CompanionPage)
-            getWindow().setDecorFitsSystemWindows(false);
+            dev.peanuts.app.Api29.edgeToEdge(getWindow());
             Context c = getContext();
             FrameLayout root = new FrameLayout(c);
             root.setBackgroundColor(PUi.col(c, R.color.pn_bg));

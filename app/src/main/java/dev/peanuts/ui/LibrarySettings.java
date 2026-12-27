@@ -363,7 +363,7 @@ public final class LibrarySettings {
      * access is there. Called where the Firmware row gets its text, so coming back from Android's access page is enough */
     private static void firmwareAfterAccess(Activity a) {
         String fw = PeanutsPrefs.firmwareDir(a);
-        if (fw == null || !fw.startsWith("/") || fw.equals(firmwareTried) || PeanutsPrefs.hasFonts(a) || !Environment.isExternalStorageManager()) return;
+        if (fw == null || !fw.startsWith("/") || fw.equals(firmwareTried) || PeanutsPrefs.hasFonts(a) || !dev.peanuts.app.Api29.allFiles()) return;
         if ("Reading the firmware…".equals(fontsState) || !new File(fw).exists()) return;
         firmwareTried = fw;
         extractFonts(a, fw, null);
@@ -371,7 +371,7 @@ public final class LibrarySettings {
 
     /** The launcher is in front again (MainActivity.onResume): coming back from Android's All files access page reads a firmware that waited for it */
     public static void resume(Activity a) {
-        if (fontsState != null && fontsState.startsWith("Waiting for file access") && Environment.isExternalStorageManager()) fontsState = null;
+        if (fontsState != null && fontsState.startsWith("Waiting for file access") && dev.peanuts.app.Api29.allFiles()) fontsState = null;
         firmwareAfterAccess(a);
         LibraryFolders.resumed(a);
         SetupPage.resumed(a);   // the setup on Home: upstream's file access card stays aside (its own games step asks for the access)
@@ -480,12 +480,12 @@ public final class LibrarySettings {
                 PeanutsPrefs.firmwareDir(a, p);
                 // The importer opens the folder by its path, which needs All files access. Without it the read failed here, the dialog below asked for the
                 // access, and nothing read the firmware again once it was given: the row stayed at "not added" (GitHub issue #42). The read now waits for it
-                if (Environment.isExternalStorageManager()) extractFonts(a, p, null);
+                if (dev.peanuts.app.Api29.allFiles()) extractFonts(a, p, null);
                 else { firmwareTried = null; fontsState = "Waiting for file access: allow All files access for the app, and the firmware is read."; }
                 break;
             default: return true;
         }
-        if (!Environment.isExternalStorageManager()) askAccess(a, "The app needs All files access to read " + p + ". Allow it, then come back.");
+        if (!dev.peanuts.app.Api29.allFiles()) askAccess(a, "The app needs All files access to read " + p + ". Allow it, then come back.");
         refreshRows();
         Library.changed(a);
         return true;

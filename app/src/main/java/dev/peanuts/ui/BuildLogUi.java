@@ -125,7 +125,7 @@ public final class BuildLogUi {
     }
 
     private static android.os.Bundle onThisDisplay(Activity a) {
-        try { return a.getDisplay() == null ? null : ActivityOptions.makeBasic().setLaunchDisplayId(a.getDisplay().getDisplayId()).toBundle(); }
+        try { return dev.peanuts.app.Api29.display(a) == null ? null : ActivityOptions.makeBasic().setLaunchDisplayId(dev.peanuts.app.Api29.display(a).getDisplayId()).toBundle(); }
         catch (RuntimeException e) { return null; }
     }
 

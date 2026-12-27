@@ -63,7 +63,7 @@ class Api31(unittest.TestCase):
 
     def test_min_sdk_31_target_unchanged(self):
         s = (APP / 'build.gradle').read_text(encoding='utf-8')
-        self.assertIn("providers.gradleProperty('nxMinSdk').getOrElse('31')", s)
+        self.assertIn("providers.gradleProperty('nxMinSdk').getOrElse('29')", s)   # Poco F1 fork: minSdk 29
         self.assertIn('minSdk nxMinSdk', s)
         self.assertIn('targetSdk 35', s)
 

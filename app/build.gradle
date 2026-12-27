@@ -44,13 +44,14 @@ if (nxRelease && !(signStore && signAlias && signPass && new File(signStore).isF
 // Android 12 support (upstream v0.3.41's -PnxMinSdk switch, groundwork there): the APK's minSdk is 31 (Android 12/12L) by default here, where
 // upstream keeps 33. -PnxMinSdk=32 or 33 raises it again; only 31..33 are accepted. The launcher runs on 31/32 (every API 33 call has a SDK_INT guard, lint's
 // NewApi check finds none unguarded: packer/tests/test_android_api31.py); games still need Android 13 or a Vulkan 1.3 driver (Readiness's android.sdk row)
-def nxMinSdk = (providers.gradleProperty('nxMinSdk').getOrElse('31') as int)
-if (nxMinSdk < 31 || nxMinSdk > 33) throw new GradleException("nxMinSdk must be 31, 32 or 33, not $nxMinSdk")
+// Poco F1 fork: minSdk is 29 (Android 10) by default; 30..33 are still accepted with -PnxMinSdk
+def nxMinSdk = (providers.gradleProperty('nxMinSdk').getOrElse('29') as int)
+if (nxMinSdk < 29 || nxMinSdk > 33) throw new GradleException("nxMinSdk must be 29, 30, 31, 32 or 33, not $nxMinSdk")
 def nxAppId = providers.gradleProperty('nxAppId').getOrElse(nxApp)   // -PnxAppId=<suffix> (with -PnxApp=peanuts) installs a development build beside the Peanuts Native app, with its own data
 if (nxAppId && !(nxAppId ==~ /[a-z][a-z0-9]*/)) throw new GradleException("nxAppId must be lower-case letters and digits, not $nxAppId")
 // the release is "Peanuts Native" without -PnxLabel (0.1.11's first APK said "Banana Native peanuts"); any other build of the app "Peanuts Native dev",
 // one beside it "Peanuts Native <its -PnxAppId>" (-PnxAppId=peanutstest: "Peanuts Native peanutstest"), another test app "Peanuts Native <its -PnxApp>"
-def nxLabel = providers.gradleProperty('nxLabel').getOrElse(nxRelease ? 'Peanuts Native' : nxApp ? "Peanuts Native ${nxAppId == 'peanuts' ? 'dev' : nxAppId}" : '')
+def nxLabel = providers.gradleProperty('nxLabel').getOrElse(nxRelease ? 'Peanuts Native Poco F1' : nxApp ? "Peanuts Native ${nxAppId == 'peanuts' ? 'Poco F1' : nxAppId}" : 'Peanuts Native Poco F1')   // Poco F1 fork
 // The build tag the launcher shows over the game and in its main screen, and writes as the first line of each game log: branch@commit[+dirty] (no build time: the commit and the signer identify a build)
 def gitOut = { List<String> a -> try { providers.exec { commandLine(['git'] + a); ignoreExitValue = true }.standardOutput.asText.get().trim() } catch (Exception e) { '' } }
 def commit = gitOut(['rev-parse', '--short=12', 'HEAD'])
@@ -483,8 +484,8 @@ android {
 
     defaultConfig {
         applicationId nxApp ? "dev.nxnative.android.$nxAppId" : 'dev.nxnative.android'   // nxAppId
-        resValue 'string', 'app_name', nxApp ? nxLabel : 'Peanuts Native test'
-        minSdk nxMinSdk   // 31 (see nxMinSdk above)
+        resValue 'string', 'app_name', nxApp ? nxLabel : 'Peanuts Native Poco F1'   // Poco F1 fork: was 'Peanuts Native test'
+        minSdk nxMinSdk   // 29 (Android 10), see nxMinSdk above
         targetSdk 35
         versionCode nxVersionCode
         versionName nxVersion

@@ -67,7 +67,7 @@ public final class Companion {
 
     private static void tell(android.content.Context c, String state) {
         if (c == null) return;
-        Display d = c instanceof Activity ? ((Activity) c).getDisplay() : null;
+        Display d = c instanceof Activity ? dev.peanuts.app.Api29.display((Activity) c) : null;
         try {
             c.sendBroadcast(new android.content.Intent(STATE).setPackage(c.getPackageName()).putExtra("state", state)
                     .putExtra("game_display", d == null ? Display.INVALID_DISPLAY : d.getDisplayId()));
@@ -180,7 +180,7 @@ public final class Companion {
 
     /** The game's display: Android moves the game's task without telling the activity (Recents starts it on the display Recents runs on) */
     private static int displayOf(Activity game) {
-        Display d = game.getDisplay();
+        Display d = dev.peanuts.app.Api29.display(game);
         return d != null ? d.getDisplayId() : Display.DEFAULT_DISPLAY;
     }
 
@@ -205,7 +205,7 @@ public final class Companion {
             else if (SystemClock.uptimeMillis() - movedHomeAt < MOVE_HOME_MS) return;
             else tried = true;
         }
-        Display sd = shown != null ? shown.getDisplay() : null;
+        Display sd = shown != null ? dev.peanuts.app.Api29.display(shown) : null;
         int on = sd != null ? sd.getDisplayId() : Display.INVALID_DISPLAY;
         switch (ScreenPlace.decide(g, home, tried, game.isTaskRoot(), allowed, screenUp, on)) {
             case ScreenPlace.MOVE_BACK:
@@ -349,7 +349,7 @@ public final class Companion {
      *  is a no-op in its onNewIntent. Its display, and the controller, are the game's again. */
     static void refocusGame() {
         Activity game = decidingGame;
-        Display d = game != null ? game.getDisplay() : null;
+        Display d = game != null ? dev.peanuts.app.Api29.display(game) : null;
         if (!perDisplay || game == null || d == null || stopped || away || game.isFinishing()) return;   // without per-display focus the built-in display stays on top (screenTouched)
         try {
             game.startActivity(new android.content.Intent(game, game.getClass()).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK
@@ -489,7 +489,7 @@ public final class Companion {
                 Log.i(TAG, "display " + id + " went away");
                 if (id == home && screenUp) { screenUp = false; CompanionScreen.close(); Log.i(TAG, "the game's display went away: the built-in screen is cleared before Android moves the game there"); }   // the black screen, or the page (shown again where it belongs, below)
                 if (id == home) home = Display.INVALID_DISPLAY;   // the clip-on screen or the TV came off: the game stays where Android puts it (the built-in display)
-                if (allowed && shown != null && shown.getDisplay().getDisplayId() == id) { shown = null; show(game, gameName, dm); }
+                if (allowed && shown != null && dev.peanuts.app.Api29.display(shown).getDisplayId() == id) { shown = null; show(game, gameName, dm); }
                 if (!allowed) { GameScreen.close(); if (!away) openPage(game); }
                 CompanionBeside.update();   // the TV that had the companion went: beside the game again at once
                 ui.postDelayed(() -> { if (decidingGame == game) place(game); }, DISPLAY_SETTLE_MS);   // Android moves the game's task off that display: CompanionScreen must not stay under it

@@ -333,6 +333,9 @@ final class GameSettings {
         advanced.add(track(recRows, Recommend.PSO_ASYNC, pso));
         advanced.add(new Ui.Setting(a, "💾", "RAM saver", null).toggle(a, Prefs.ramSaver(a, id), (b, on) -> Prefs.ramSaver(a, id, on))
                 .says("Texture data in a file: needs GBs free", "Texture data in compressed RAM"));
+        // Poco F1 fork: diagnostic shader dump (DM_NVN_SHDUMP), off for a release; saves shaders missing from the shader map to files/shader_dump
+        advanced.add(new Ui.Setting(a, "🧪", "Shader dump (debug)", null).toggle(a, Prefs.shaderDump(a), (b, on) -> Prefs.shaderDump(a, on))
+                .says("Shaders missing from the pack are saved to files/shader_dump", "Off (recommended)"));
         advanced.add(new Ui.Setting(a, "⚡", "Use fast cores", null).toggle(a, Prefs.pinThreads(a, id), (b, on) -> Prefs.pinThreads(a, id, on))
                 .says("Busy threads off the small cores", "Android places the threads"));
         advanced.add(new Ui.Setting(a, "⏸️", "Pause on return", null).toggle(a, Prefs.pauseOnReturn(a, id), (b, on) -> Prefs.pauseOnReturn(a, id, on))

@@ -49,10 +49,7 @@ final class Haptics {
         catch (RuntimeException e) { systemOff = false; }
         light = strained(c);
         if (vibrator == null) {
-            try {
-                VibratorManager m = (VibratorManager) c.getApplicationContext().getSystemService(Context.VIBRATOR_MANAGER_SERVICE);
-                vibrator = m == null ? null : m.getDefaultVibrator();
-            } catch (RuntimeException e) { vibrator = null; }
+            try { vibrator = dev.peanuts.app.Api29.vibrator(c); } catch (RuntimeException e) { vibrator = null; }
         }
         Sounds.refresh(c);   // the words' sounds: their setting, Android's Touch sounds, the ringer
     }

@@ -481,7 +481,7 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
 
     // the active display reports the compositor's required buffer-queue lead, independent of nominal refresh.
     private void presentationDeadlineUpdate() {
-        android.view.Display display = getDisplay();
+        android.view.Display display = dev.peanuts.app.Api29.display(this);
         Native.presentationDeadlineSet(display == null ? 0 : display.getPresentationDeadlineNanos());
     }
 
@@ -605,7 +605,7 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
         if (testSave != null || "recovering".equals(saveHow)) return;
         if (!dev.peanuts.settings.ModsSection.codeModsOn(this, id, game, packDir)) return;   // games with code mods only (owner 2026-11-26)
         File shared = Prefs.backupsDir(game, saveId), appRoot = AppStorage.root(this);
-        File backups = SaveZip.export(shared, appRoot, android.os.Environment.isExternalStorageManager() && SaveZip.writable(shared)) ? SaveZip.appBackups(appRoot, saveId) : shared;
+        File backups = SaveZip.export(shared, appRoot, dev.peanuts.app.Api29.allFiles() && SaveZip.writable(shared)) ? SaveZip.appBackups(appRoot, saveId) : shared;
         String start = BuildConfig.VERSION_NAME + " " + BuildConfig.NX_COMMIT + "\t" + packDir.getAbsolutePath() + "\t" + save.getAbsolutePath();
         String note;
         try {
@@ -671,17 +671,17 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
      */
     /** The display's refresh rate in whole Hz (60, 90, 120...), 60 when it can't be read */
     private int displayHz() {
-        android.view.Display d = getDisplay();
+        android.view.Display d = dev.peanuts.app.Api29.display(this);
         int hz = d == null ? 60 : Math.round(d.getRefreshRate());
         return hz >= 30 && hz <= 240 ? hz : 60;
     }
 
     private int capDisplayHz(int maximum) {
-        return Math.max(60, Math.min(maximum, Math.max(displayHz(), Prefs.displayMaxHz(getDisplay()))));   // the menus' display rule (Prefs.displayMaxHz)
+        return Math.max(60, Math.min(maximum, Math.max(displayHz(), Prefs.displayMaxHz(dev.peanuts.app.Api29.display(this)))));   // the menus' display rule (Prefs.displayMaxHz)
     }
     /** the frame limit a stored one runs at on this game's display: a 90 or 120 above the display's highest refresh rate is kept and runs at that rate (fps cap audit B5) */
-    private int onScreen(int stored) { return FrameRateCaps.onScreen(stored, Prefs.displayMaxHz(getDisplay())); }
-    private int limitRate(int stored) { return FrameRateCaps.limitRate(stored, Prefs.displayMaxHz(getDisplay())); }
+    private int onScreen(int stored) { return FrameRateCaps.onScreen(stored, Prefs.displayMaxHz(dev.peanuts.app.Api29.display(this))); }
+    private int limitRate(int stored) { return FrameRateCaps.limitRate(stored, Prefs.displayMaxHz(dev.peanuts.app.Api29.display(this))); }
 
     // The native run survives Activity recreation (attach); keep its launch timing mode too.
     private static boolean gameOwnedAtStart;
@@ -741,7 +741,7 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
         // (Pack.variantReady: its code cuts matched this main build and its RomFS rows the player's files); else the game starts as it is, Game owned, and says why
         fpsVariantAtStart = null; fpsVariantMissing = false;
         if (prof != null && prof.hasFpsVariant() && Prefs.limited(id) && fpsModeAtStart != FrameRateCaps.GAME_OWNED) {
-            String fv = prof.fpsVariant(FrameRateCaps.limitRate(fpsModeAtStart, Prefs.displayMaxHz(getDisplay())));
+            String fv = prof.fpsVariant(FrameRateCaps.limitRate(fpsModeAtStart, Prefs.displayMaxHz(dev.peanuts.app.Api29.display(this))));
             if (fv != null && pack != null && pack.variantReady(fv)) fpsVariantAtStart = fv;
             else if (fv != null) {   // a cap without a variant of its own (Ys X: Nordics' 30; its 60 starts one) starts the game's own code at that cap, not Game owned
                 fpsVariantMissing = true;
@@ -800,7 +800,13 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
         if (Prefs.classicPasses(this, id)) env.add("DM_VK_CLASSIC_RP=1");   // Game settings › Classic render passes
         if (Prefs.skipLayersGame(id) && Prefs.skipLayers(this, id)) env.add("DM_VK_SKIP_FS=" + Prefs.skipLayersKeys(id));   // Game settings › Speedhack: Turn off hidden layers
         env.add("DM_VK_PSO_ASYNC=" + (Prefs.psoAsync(this, id) ? 2 : 0));   // Game settings › Background pipelines (an env.txt line of the player's comes later and wins)
-        if (Prefs.ramSaver(this, id)) { env.add("DM_MEM_FILEBACK=1"); env.add("DM_MEM_FILEBACK_KINDS=shader,texture"); }   // Game settings › RAM saver: texture pools in a file in TMPDIR, the cache folder (vka_mem.c "File-backed pools"); lines of env.txt or the game's own come later and win
+        if (Prefs.ramSaver(this, id)) { env.add("DM_MEM_FILEBACK=1"); env.add("DM_MEM_FILEBACK_KINDS=shader,texture"); }
+        // Poco F1 fork: SD845 / Adreno 630 / 6-8 GB defaults; lines of env.txt or the game's own come later and win
+        env.add("DM_VK_TEX_SOFT=" + (Prefs.texSoft(this) ? 1 : 0));   // soft textures: large textures kept without their finest level (less memory, softer)
+        env.add("DM_VK_TEX_SOFT_LEVELS=1");
+        env.add("DM_VK_PREWARM=" + Prefs.prewarm(this));   // background pipeline making from earlier runs
+        env.add("DM_VK_PCACHE=" + new File(getFilesDir(), "vk_pipelines-poco-f1.bin").getPath());   // persistent pipeline cache in app files (not the cache folder Android may clear)
+        if (Prefs.shaderDump(this)) env.add("DM_NVN_SHDUMP=" + new File(getFilesDir(), "shader_dump").getPath());   // shader dump, debug only (off by default)   // Game settings › RAM saver: texture pools in a file in TMPDIR, the cache folder (vka_mem.c "File-backed pools"); lines of env.txt or the game's own come later and win
         String padMap = Prefs.padMap(this, id);   // Button mapping (Game settings, Settings): wins over the label swap's A/B for the buttons it names
         if (!padMap.isEmpty()) env.add("DM_PAD_MAP=" + padMap);
         env.add("DM_MOTION_SENS=" + Prefs.motionFactor(this, id));   // Game settings › Controls › Motion sensitivity (the phone's gyro, 50 % unless the player chose; env.txt lines come later and win)
@@ -824,7 +830,7 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
         } else if (aspect != null && Profile.of(id) != null && Arrays.asList(Profile.of(id).cameraAspects.split(",")).contains(aspect)) {   // a shape the host's camera patch follows (game.tsv aspect rows): the picture at that shape, no variant
             env.add("DM_VK_PICTURE_ASPECT=" + aspect);
         } else if (ScreenShape.CHOICE.equals(aspect) && GameSettings.fillable(Profile.of(id), BuildCheck.builds(pack).get("main"))) {   // fillable, so aspect_plan rows alone do (Display › Fill)   // Screen shape: the window's own shape (ScreenShape), read now, once; a 16:9-ish window passes nothing
-            android.graphics.Rect b = getWindowManager().getCurrentWindowMetrics().getBounds();
+            android.graphics.Rect b = dev.peanuts.app.Api29.windowBounds(getWindowManager());
             String shape = ScreenShape.ratio(b.width(), b.height(), orientationFixed());
             if (shape != null) env.add("DM_VK_PICTURE_ASPECT=" + shape);
             shapeNote = ("[nxlaunch] aspect ratio: screen shape, window " + b.width() + "x" + b.height() + (orientationFixed() ? " (landscape)" : "") + (shape == null ? ": about 16:9, nothing passed" : " -> " + shape));
@@ -936,17 +942,23 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
                     .append(" in Settings › GPU driver, or in this game's Game settings.");
             else m.append(custom ? ".\n\nThe game may stop or draw wrongly. A custom GPU driver (Settings › GPU driver) may help." : ".\n\nThe game may stop or draw wrongly.");
             readinessDialog("Not ready for this game", m.toString(), details(fails, warns, gpu), report, placed ? "Start anyway (black screen)" : "Try anyway", true);
-        } else {   // warnings only ("Ready, with limits"): no notice at the start, it stopped every start; the log has the line (readinessLine) and Settings › Readiness check the details
-            start();
+        } else {   // warnings only ("Ready, with limits")
+            // Poco F1 fork: on Android 10-12 the android.sdk row is a warning; show it once ("Don't show this again" holds it) before the game starts
+            Readiness.Check old = null;
+            for (Readiness.Check c : warns) if ("android.sdk".equals(c.fact)) old = c;
+            boolean seenOld = old != null && warnKey(rFacts, warns).equals(Prefs.of(this).getString(Prefs.gameKey("readiness_seen", id), ""));
+            if (old != null && !seenOld)
+                readinessDialog("Ready, with limits", old.message, details(fails, warns, gpu), report, "Continue", false);
+            else start();
         }
     }
 
     // Android 12's start-up notice (readinessDecide), after the "Missing: ..." list
     static String android12Note(boolean adreno) {
-        return "\n\nAndroid 12: games need Android 13 or newer"
+        return "\n\nAndroid 10-12: games were made for Android 13 or newer"
                 + (adreno ? ", or a Snapdragon GPU driver that provides Vulkan 1.3 (Settings › GPU driver). Without one the game may stop at start or draw nothing."
                           : ". The custom GPU drivers are for Snapdragon (Adreno) GPUs only, so they cannot help on this phone.")
-                + "\n\nThe rest of the app works on Android 12: library, settings, imports and saves.";
+                + "\n\nThe rest of the app works on Android 10-12: library, settings, imports and saves.";
     }
 
 
@@ -1475,7 +1487,7 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
                 }
                 android.content.Intent cur = a.getIntent();
                 String card = cur.getStringExtra("peanuts_list_id");
-                int display = a.getDisplay() != null ? a.getDisplay().getDisplayId() : android.view.Display.DEFAULT_DISPLAY;
+                int display = dev.peanuts.app.Api29.display(a) != null ? dev.peanuts.app.Api29.display(a).getDisplayId() : android.view.Display.DEFAULT_DISPLAY;
                 android.content.Intent sw = new android.content.Intent(a, ProgramSwitchActivity.class)
                         .putExtra("old_pid", android.os.Process.myPid())
                         .putExtra("card_id", card == null || card.isEmpty() ? cur.getStringExtra("title_id") : card)
@@ -1941,7 +1953,7 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
     private boolean orientationFixed() {
         // DeX or another external display (PR #73): the activity's own display is not the default one, so the desktop sizes the window and the monitor's orientation decides.
         // The activity's display is what counts: screen recording, casting and virtual displays appear in DisplayManager.getDisplays() and must not unlock the phone.
-        android.view.Display d = getDisplay();
+        android.view.Display d = dev.peanuts.app.Api29.display(this);
         if (d != null && d.getDisplayId() != android.view.Display.DEFAULT_DISPLAY) return false;
         android.graphics.Rect b = getWindowManager().getMaximumWindowMetrics().getBounds();
         return GameOrientation.fixedLandscape(b.width(), b.height(), getResources().getDisplayMetrics().density, Prefs.rotationAuto(this));
@@ -1950,11 +1962,8 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
     /** Full screen: the status and navigation bars (and the swipe handle) are hidden, a swipe from the edge shows them for a moment; the picture also runs under a display cutout */
     private void immersive() {
         getWindow().getAttributes().layoutInDisplayCutoutMode = android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
-        getWindow().setDecorFitsSystemWindows(false);
-        android.view.WindowInsetsController c = getWindow().getInsetsController();
-        if (c == null) return;
-        c.setSystemBarsBehavior(android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
-        c.hide(android.view.WindowInsets.Type.systemBars());
+        dev.peanuts.app.Api29.edgeToEdge(getWindow());
+        dev.peanuts.app.Api29.hideBars(getWindow());
     }
 
     @Override public void onWindowFocusChanged(boolean hasFocus) {

@@ -93,7 +93,7 @@ public final class ReadinessJvmTest {
 
         // No Vulkan facts (no answer, or a host that cannot report): one warning, nothing called missing; the launcher's own facts still checked
         l = Readiness.evaluate(Readiness.merge(null, 15, 32), game);
-        check(Readiness.of(l, Readiness.Status.FAIL).size() == 1 && find(l, "Android 13 or newer").status == Readiness.Status.FAIL && find(l, "GPU features").status == Readiness.Status.WARNING, "no facts: " + l);
+        check(Readiness.of(l, Readiness.Status.FAIL).isEmpty() && find(l, "Android 10 or newer").status == Readiness.Status.WARNING && find(l, "GPU features").status == Readiness.Status.WARNING, "no facts: " + l);   // Poco F1 fork: Android 10-12 is a warning, not a failure
         l = Readiness.evaluate(Readiness.merge("unchecked=the GPU check did not answer in 8 s\n", 15, 36), game);
         check(!Readiness.any(l, Readiness.Status.FAIL) && find(l, "GPU features").message.contains("did not answer"), "a timeout is no failure: " + l);
         // The driver answered and failed: one failure

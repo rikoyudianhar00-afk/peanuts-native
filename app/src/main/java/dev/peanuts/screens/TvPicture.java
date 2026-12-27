@@ -30,7 +30,7 @@ public final class TvPicture {
             a.getWindow().setPreferMinimalPostProcessing(tv);
             SurfaceView v = surface(a.getWindow().getDecorView());
             if (v == null) return;
-            Rect b = a.getWindowManager().getCurrentWindowMetrics().getBounds();
+            Rect b = dev.peanuts.app.Api29.windowBounds(a.getWindowManager());
             int[] size = ScreenRole.tvSurface(b.width(), b.height(), tv);
             String was = asked.get(v), now = size == null ? "window" : size[0] + "x" + size[1];
             if (now.equals(was)) return;
@@ -38,7 +38,7 @@ public final class TvPicture {
             if (size == null) v.getHolder().setSizeFromLayout();
             else v.getHolder().setFixedSize(size[0], size[1]);
             if (tv || was != null) Log.i(Companion.TAG, "the game's picture: " + (size == null ? "the window's size, " + b.width() + "x" + b.height() : now + " in a " + b.width() + "x" + b.height() + " window")
-                    + (tv ? ", the TV's game mode asked" + (a.getDisplay() != null && a.getDisplay().isMinimalPostProcessingSupported() ? "" : " (it has none)") : ""));
+                    + (tv ? ", the TV's game mode asked" + (dev.peanuts.app.Api29.display(a) != null && dev.peanuts.app.Api29.minimalPostProcessing(dev.peanuts.app.Api29.display(a)) ? "" : " (it has none)") : ""));
         } catch (RuntimeException e) {
             Log.w(Companion.TAG, "the game's picture was not fitted to its display: " + e);
         }

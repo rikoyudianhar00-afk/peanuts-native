@@ -13,6 +13,7 @@ final class ResScale {
 
     static final String KEY = "res_scale";   // int: the factor in quarters (2 = 0.5x … 8 = 2x); absent: the default (the game's own key: Prefs.gameKey)
     static final int ONE = 4;
+    static final int DEFAULT_QUARTERS = 2;   // Poco F1 fork: 0.5x render scale by default
     private static final int[] QUARTERS = {2, 3, 4, 5, 6, 8};
     private static final String[] NAMES = {"0.5x", "0.75x", "1x (the game's own)", "1.25x", "1.5x", "2x"};
     private static final String[] SHORT = {"0.5x", "0.75x", "1x", "1.25x", "1.5x", "2x"};
@@ -25,10 +26,10 @@ final class ResScale {
     }
 
     /** The default for every game, in quarters (1x when nothing is chosen) */
-    static int global(Context c) { return QUARTERS[index(Prefs.of(c).getInt(KEY, ONE))]; }
+    static int global(Context c) { return QUARTERS[index(Prefs.of(c).getInt(KEY, DEFAULT_QUARTERS))]; }
 
     static void global(Context c, int quarters) {
-        if (quarters == ONE) Prefs.of(c).edit().remove(KEY).commit();
+        if (quarters == DEFAULT_QUARTERS) Prefs.of(c).edit().remove(KEY).commit();
         else Prefs.of(c).edit().putInt(KEY, quarters).commit();
     }
 

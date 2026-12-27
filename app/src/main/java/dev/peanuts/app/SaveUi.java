@@ -68,7 +68,7 @@ final class SaveUi {
     /** Whether Back up saves exports a zip (SaveZip.export: no shared folder the app may write, or it is inside app storage) */
     static boolean exports(Context c, Game g) {
         File s = backups(g);
-        return SaveZip.export(s, AppStorage.root(c), Environment.isExternalStorageManager() && SaveZip.writable(s));
+        return SaveZip.export(s, AppStorage.root(c), dev.peanuts.app.Api29.allFiles() && SaveZip.writable(s));
     }
 
     /** Where backups go and where a restore's automatic backup goes: the shared folder, or the app's own when the backup is exported */
@@ -215,12 +215,12 @@ final class SaveUi {
     static void restoreList(MainActivity a, Game g) {
         if (!ready(a, g, "restore")) return;
         List<SaveStore.Backup> l = new ArrayList<>();
-        if (Environment.isExternalStorageManager()) l.addAll(SaveStore.list(backups(g)));
+        if (dev.peanuts.app.Api29.allFiles()) l.addAll(SaveStore.list(backups(g)));
         if (!SaveStore.same(appBackups(a, g), backups(g))) l.addAll(SaveStore.list(appBackups(a, g)));
         String id = Folders.saveId(g);
         if (!id.equals(g.titleId)) {   // a game of a collection: the backups made before the first start of a new build are under the collection's ID (GameActivity.beforeNewBuild)
             File shared = Prefs.backupsDir(new File(g.gameDir), id), own = SaveZip.appBackups(AppStorage.root(a), id);
-            if (Environment.isExternalStorageManager()) l.addAll(SaveStore.list(shared));
+            if (dev.peanuts.app.Api29.allFiles()) l.addAll(SaveStore.list(shared));
             if (!SaveStore.same(own, shared)) l.addAll(SaveStore.list(own));
         }
         l.sort(UserSaves.order(a, g));   // the picked user's backups first, each part newest first (upstream: newest first)

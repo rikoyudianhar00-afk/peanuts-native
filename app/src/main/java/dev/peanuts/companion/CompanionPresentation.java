@@ -18,7 +18,7 @@ final class CompanionPresentation extends Presentation {
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
         getWindow().setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT);
-        getWindow().setDecorFitsSystemWindows(false);
+        dev.peanuts.app.Api29.edgeToEdge(getWindow());
         setContentView(page.create());
     }
 

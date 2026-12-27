@@ -45,7 +45,7 @@ public final class Screens {
     public static void startGame(Activity launcher, Intent intent) {
         if (dev.peanuts.users.WhoPlaysActivity.ask(launcher, intent)) return;   // Who's playing? first, with two or more users (Settings › Users); it starts the game
         int own = displayOf(launcher);
-        Display tv = PeanutsPrefs.tvPlay(launcher) && role(launcher, launcher.getDisplay()) != ScreenRole.TV ? tv(launcher, own) : null;
+        Display tv = PeanutsPrefs.tvPlay(launcher) && role(launcher, dev.peanuts.app.Api29.display(launcher)) != ScreenRole.TV ? tv(launcher, own) : null;
         if (tv != null && startOn(launcher, new Intent(intent).putExtra(TV, true), tv.getDisplayId())) {
             Log.i(Companion.TAG, "the game starts on the TV or monitor: " + describe(launcher, tv));
             GameReturn.startedOn(launcher, tv.getDisplayId());
@@ -128,7 +128,7 @@ public final class Screens {
     }
 
     /** Whether the activity is on a TV or monitor (a game Play on the TV started there) */
-    public static boolean onTv(Activity a) { return role(a, a.getDisplay()) == ScreenRole.TV; }
+    public static boolean onTv(Activity a) { return role(a, dev.peanuts.app.Api29.display(a)) == ScreenRole.TV; }
 
     /** Whether the display is one of the device's own screens */
     public static boolean ownScreen(Context c, Display d) { return role(c, d) == ScreenRole.DEVICE; }
@@ -219,5 +219,5 @@ public final class Screens {
         } catch (RuntimeException e) { Log.w(Companion.TAG, "displays not listed: " + e); }
     }
 
-    private static int displayOf(Activity a) { Display d = a.getDisplay(); return d != null ? d.getDisplayId() : Display.DEFAULT_DISPLAY; }
+    private static int displayOf(Activity a) { Display d = dev.peanuts.app.Api29.display(a); return d != null ? d.getDisplayId() : Display.DEFAULT_DISPLAY; }
 }

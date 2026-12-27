@@ -35,7 +35,7 @@ public final class Prefs {
     static final String[] WINDOWS = {"original", "2560x1440", "1920x1080", "1280x720", "960x540", "848x480"},
             WINDOW_NAMES = {"Original (the game's own size)", "Phone 1440p (2560x1440)", "Phone 1080p (1920x1080)", "Phone 720p (1280x720)", "Phone 540p (960x540)", "Phone 480p (848x480)"},
             WINDOW_SHORT = {"Original", "1440p", "1080p", "720p", "540p", "480p"};
-    static final String WINDOW_DEFAULT = "1920x1080";   // Phone 1080p
+    static final String WINDOW_DEFAULT = "1280x720";   // Poco F1 fork: Phone 720p (with the default 0.5x render scale: 640x360)
     /** A window size's name in the lists, its short name for a settings row (short); the value itself when it is none of WINDOWS (an env.txt-style size) */
     static String windowName(String v, boolean shortName) {
         int i = java.util.Arrays.asList(WINDOWS).indexOf(v);
@@ -142,7 +142,7 @@ public final class Prefs {
     /** The display the game runs on: the activity's own (the game's screen, the launcher), else the phone's built-in display (adb, a service) */
     static int displayMaxHz(Context c) {
         android.view.Display d = null;
-        try { if (c instanceof android.app.Activity) d = ((android.app.Activity) c).getDisplay(); } catch (RuntimeException e) { d = null; }
+        try { if (c instanceof android.app.Activity) d = dev.peanuts.app.Api29.display((android.app.Activity) c); } catch (RuntimeException e) { d = null; }
         if (d == null) {
             android.hardware.display.DisplayManager dm = (android.hardware.display.DisplayManager) c.getSystemService(Context.DISPLAY_SERVICE);
             d = dm == null ? null : dm.getDisplay(android.view.Display.DEFAULT_DISPLAY);
@@ -203,7 +203,7 @@ public final class Prefs {
     static boolean steps(String titleId) { return FrameRateCaps.steps(Profile.of(titleId)); }
     /** Hold 60 fps (per game, default off), for steps games at the cap of 60: one step a frame always, where the game's own mode runs two (30 fps) after a frame its work
      *  overran. A frame that runs long then plays a little slower instead of dropping to 30 (DM_FPS_HOLD60=1 at start, Native.hold60Set while it runs) */
-    static boolean fullVegetation(Context c, String titleId) { return of(c).getBoolean(gameKey("full_vegetation", titleId), Recommend.bool(rec(c, titleId, Recommend.VEGETATION), true)); }
+    static boolean fullVegetation(Context c, String titleId) { return of(c).getBoolean(gameKey("full_vegetation", titleId), Recommend.bool(rec(c, titleId, Recommend.VEGETATION), false)); }   // Poco F1 fork: off by default (DM_VK_VEGETATION=0)
     static void fullVegetation(Context c, String titleId, boolean on) { of(c).edit().putBoolean(gameKey("full_vegetation", titleId), on).commit(); }
     /** Advanced › 3D scene (Game settings, a game with scene_scale rows: SceneRes; before the Resolution presets, Scene resolution): the row's name, "" for Game default (the game's own palette).
      *  Applies under Advanced only (resolutionChoice); a value from before the presets picks the preset it matches (ResPresets.current) */
@@ -243,7 +243,7 @@ public final class Prefs {
         // opt-in present pacing and fps_owned_default, Game owned until a pick before 0.1.8, start at 60 fps (30 without 60) until the player picks a cap
         // (Game owned among them); before the profile's limit and the main screen's (FrameRateCaps.defaultLimit)
         boolean owned = FrameRateCaps.ownedBefore(p);
-        int defaultCap = owned ? FrameRateCaps.defaultLimit(p) : of(c).getInt("fps_cap", -1);
+        int defaultCap = owned ? FrameRateCaps.defaultLimit(p) : of(c).getInt("fps_cap", 30);   // Poco F1 fork: 30 fps default
         int v = FrameRateCaps.normalize(of(c).getInt(gameKey("fps_cap", titleId), r != null ? r : pl > 0 && !owned ? pl : defaultCap), paceMax(titleId));
         if (p != null && !p.fpsModes.isEmpty()) return p.fpsMode(v);
         return v > 0 && p != null && v < p.fpsLimitMin ? p.fpsLimitMin : v;
@@ -509,7 +509,7 @@ public final class Prefs {
         for (int k : FPS_CAPS) if (k > 0 && k <= v && k > best) best = k;
         return best;
     }
-    static int fpsCap(Context c) { return capOf(of(c).getInt("fps_cap", 60)); }
+    static int fpsCap(Context c) { return capOf(of(c).getInt("fps_cap", 30)); }   // Poco F1 fork: 30 fps cap by default
     static void fpsCap(Context c, int v) { of(c).edit().putInt("fps_cap", v).commit(); }
     /** The game's cap: its own (set in its Game settings or its in-game panel), else the recommended one, else the default */
     // without the player's own cap or a recommended one, a profile's fps_target beats the main screen's default 60 (-1: passed as nothing, the host starts at the
@@ -606,6 +606,15 @@ public final class Prefs {
      * zram. For phones short of RAM with free storage; it writes the pools' data to storage at each area load. Lines in env.txt or the game's own lines win
      */
     static boolean ramSaver(Context c, String titleId) { return of(c).getBoolean(gameKey("ram_saver", titleId), false); }
+    /** Poco F1 fork: shader dump for debugging (DM_NVN_SHDUMP), off unless turned on (Game settings › Advanced) */
+    static boolean shaderDump(Context c) { return of(c).getBoolean("shader_dump", false); }
+    static void shaderDump(Context c, boolean on) { of(c).edit().putBoolean("shader_dump", on).commit(); }
+    /** Poco F1 fork: background shader prewarm threads (DM_VK_PREWARM), 2 by default for the Adreno 630 (0-4) */
+    static int prewarm(Context c) { int n = of(c).getInt("shader_prewarm", 2); return n < 0 ? 0 : Math.min(4, n); }
+    static void prewarm(Context c, int n) { of(c).edit().putInt("shader_prewarm", Math.max(0, Math.min(4, n))).commit(); }
+    /** Poco F1 fork: soft textures (DM_VK_TEX_SOFT), on by default on the 6 GB class phone */
+    static boolean texSoft(Context c) { return of(c).getBoolean("tex_soft", true); }
+    static void texSoft(Context c, boolean on) { of(c).edit().putBoolean("tex_soft", on).commit(); }
     static void ramSaver(Context c, String titleId, boolean on) { of(c).edit().putBoolean(gameKey("ram_saver", titleId), on).commit(); }
     /** Game settings › Classic render passes (DM_VK_CLASSIC_RP): VkRenderPasses with imageless framebuffers instead of dynamic rendering. Off by default (a GPU loss on Adreno 830 with Turnip, open) */
     static boolean classicPasses(Context c, String titleId) { return of(c).getBoolean(gameKey("vk_classic_rp", titleId), false); }

@@ -39,7 +39,7 @@ public final class BackgroundFlow {
      * field, or null to draw as before. Arguments are upstream's own grid tilt and drift.
      */
     public static double[] drift(View v, float gridDeg, float speedX, float speedY) {
-        Display t = top, b = bottom, d = v.getDisplay();
+        Display t = top, b = bottom, d = dev.peanuts.app.Api29.display(v);
         if (t == null || b == null || d == null || !t.isValid() || !b.isValid()) return clocked(v, speedX, speedY);
         boolean onTop = d.getDisplayId() == t.getDisplayId();
         if (!onTop && d.getDisplayId() != b.getDisplayId()) return clocked(v, speedX, speedY);
@@ -60,7 +60,7 @@ public final class BackgroundFlow {
      * while there is no field for it (one screen: the view is the field). The fifth value is the first screen's height, topH (Horizon puts its horizon a little above that edge, Backdrop).
      */
     static float[] place(View v) {
-        Display t = top, b = bottom, d = v.getDisplay();
+        Display t = top, b = bottom, d = dev.peanuts.app.Api29.display(v);
         if (t == null || b == null || d == null || !t.isValid() || !b.isValid()) return null;
         boolean onTop = d.getDisplayId() == t.getDisplayId();
         if (!onTop && d.getDisplayId() != b.getDisplayId()) return null;

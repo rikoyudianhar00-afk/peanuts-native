@@ -110,7 +110,7 @@ public final class BottomPanel extends Presentation {
         super.onCreate(saved);
         Themes.apply(getContext());   // the chosen theme: a presentation's context starts from the display's, not the activity's
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM);   // the controller stays on top; a keyboard goes over this window (CompanionPage)
-        getWindow().setDecorFitsSystemWindows(false);                            // no black band for system bars
+        dev.peanuts.app.Api29.edgeToEdge(getWindow());                            // no black band for system bars
         getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(PUi.col(getContext(), R.color.pn_bg)));
         Context c = getContext();
         root = new FrameLayout(c);
@@ -189,7 +189,7 @@ public final class BottomPanel extends Presentation {
     /** False after a size or density change: Android cancels a Presentation then, so BottomScreen makes a new one */
     @SuppressWarnings("deprecation")   // getRealMetrics
     boolean fits() {
-        Display d = getDisplay();
+        Display d = dev.peanuts.app.Api29.display(this);
         if (d == null || !d.isValid()) return false;
         android.util.DisplayMetrics m = new android.util.DisplayMetrics();
         d.getRealMetrics(m);

@@ -1,3 +1,77 @@
+# Peanuts Native Poco F1
+
+**Fork tidak resmi untuk Xiaomi Poco F1 (beryllium): Snapdragon 845, Adreno 630, Android 10 stok (API 29, arm64), RAM 6-8 GB.**
+
+Repo ini adalah fork dari [igawa6/peanuts-native](https://github.com/igawa6/peanuts-native) (GPL-3.0-or-later). Fork ini hanya
+mengubah sisi aplikasi Android (launcher dan default grafis). Kode native recomp Switch, packer, dan profil game tetap
+mengikuti upstream. Branch kerja: `poco-f1`.
+
+> **Peringatan penting**
+> - Fork ini **belum diuji di HP fisik Poco F1**. Tidak ada HP Poco F1 atau perangkat Android 10 lain di lingkungan build. Yang
+>   sudah diverifikasi hanya: APK arm64 ter-build dan tertandatangani, memuat launcher, library, dan host. Membuka aplikasi dan
+>   menjalankan game di Android 10 **belum diverifikasi**.
+> - Performa di Snapdragon 845 / Adreno 630 **belum tentu lancar**. Game Switch yang direplay butuh Vulkan 1.3. Driver sistem Android 10
+>   pada Adreno 630 umumnya hanya Vulkan 1.1; aplikasi memeriksa ini saat game dijalankan dan memberi tahu kekurangannya.
+>   **Pasang driver Turnip** (Settings › GPU driver › Download…) bila tersedia untuk Adreno 6xx; bila tidak ada, game akan ditolak
+>   atau berjalan dengan gambar salah. Driver sistem tetap dipakai sebagai fallback.
+> - Fork ini **tidak berisi game, keys, atau firmware**. Anda tetap butuh dump game Switch Anda sendiri, `prod.keys` Anda sendiri,
+>   dan dump firmware Anda sendiri. Fork ini tidak pernah mengunduh atau membagikannya.
+> - Pakai dengan risiko sendiri. Simpan cadangan save Anda.
+
+## Apa yang diubah fork ini
+
+| Area | Perubahan | File |
+| --- | --- | --- |
+| `minSdk` | Turun dari 31 ke **29 (Android 10)**. Nilai 30-33 masih bisa diminta dengan `-PnxMinSdk=`. | `app/build.gradle` |
+| Kompatibilitas API 29 | Kelas baru `Api29` membungkus semua panggilan API 30+: edge-to-edge, `WindowInsets.Type`, `WindowInsetsController`, `getCurrentWindowMetrics`, `VibratorManager`, `Activity.getDisplay`, `isMinimalPostProcessingSupported`, dan `Environment.isExternalStorageManager`. Di Android 10 dipakai fallback lama (flag system UI, `getSystemWindowInsets()`, `getDefaultDisplay()`, vibrator biasa). | `app/src/main/java/dev/peanuts/app/Api29.java` dan pemanggilnya (~50 file Java) |
+| Izin file | Di Android 10, "All files access" diganti izin `WRITE_EXTERNAL_STORAGE` + `requestLegacyExternalStorage="true"` (dan `READ_EXTERNAL_STORAGE`), karena `MANAGE_EXTERNAL_STORAGE` baru ada di Android 11. Tombol izin di aplikasi meminta izin storage di API 29 dan membuka halaman All files access di API 30+. | `AndroidManifest.xml`, `Api29.java` |
+| Notifikasi | `Notification.Builder.setForegroundServiceBehavior` (API 30) diberi guard `SDK_INT >= 30`. Izin `POST_NOTIFICATIONS` sudah diguard `SDK_INT >= 33` dari upstream. | `PackService.java` |
+| Gate Android 13 | Baris `android.sdk` di readiness check diturunkan dari 33 ke **29**. Di Android 10-12 game **boleh dicoba**: muncul peringatan sekali ("Ready, with limits" + tombol Continue/Details/Back dan "Don't show this again"), bukan penolakan. Di bawah Android 10 tetap gagal. | `Readiness.java`, `GameActivity.java` |
+| Resolusi | Default jendela **1280x720** (sebelumnya 1920x1080) dan default **Resolution scale 0.5x**, jadi target render game sekitar 640x360. Bisa diubah di Settings › Performance and picture atau per game. | `Prefs.java`, `ResScale.java` |
+| Frame cap | Default **30 fps** (sebelumnya 60). Bisa diubah per game / di panel in-game. | `Prefs.java` |
+| Tekstur & efek | Default **soft textures on** (`DM_VK_TEX_SOFT=1`, `DM_VK_TEX_SOFT_LEVELS=1`: level mip paling tajam dilepas, hemat RAM) dan **vegetasi penuh off** (`DM_VK_VEGETATION=0`) untuk game yang punya profil tanaman. Bisa dimatikan lewat env.txt atau pengaturan game. | `GameActivity.java`, `Prefs.java` |
+| Shader cache | Pipeline cache Vulkan persisten disimpan di folder file aplikasi (`files/vk_pipelines-poco-f1.bin`, `DM_VK_PCACHE`), bukan di folder cache yang bisa dihapus Android. **Prewarm shader** aktif dengan 2 thread (`DM_VK_PREWARM=2`, bisa 0-4). | `GameActivity.java`, `Prefs.java` |
+| Shader dump | **Mati di rilis.** Toggle debug baru "Shader dump (debug)" di Game settings › Advanced menulis shader yang hilang ke `files/shader_dump` (`DM_NVN_SHDUMP`). | `GameSettings.java`, `Prefs.java`, `GameActivity.java` |
+| Judul aplikasi | Nama tampilan menjadi **"Peanuts Native Poco F1"** (label launcher `app_name`). | `app/build.gradle` |
+| Driver GPU | Tidak ada driver yang dibundel ke APK. Halaman **Settings › GPU driver › Download…** dari upstream tetap tersedia untuk mengunduh Turnip/Adreno dari rilis GitHub; default tetap **driver sistem** (fallback) sampai Anda memilih driver terpasang. | `DriverFetch.java`, `GpuDriver.java` |
+
+## Syarat di Poco F1
+
+- Android 10 stok (API 29), arm64-v8a. APK hanya berisi `arm64-v8a`.
+- RAM 6 GB atau 8 GB. Tutup aplikasi lain sebelum bermain; game Switch butuh memori besar.
+- Ruang penyimpanan kosong untuk dump, build, dan cache (ukuran game + beberapa GB).
+- **Vulkan 1.3.** Driver sistem Android 10 untuk Adreno 630 umumnya Vulkan 1.1, sehingga game hampir pasti butuh driver Turnip
+  yang menyediakan Vulkan 1.3 (`Settings › GPU driver`). Fork ini tidak bisa menjamin Turnip untuk Adreno 630 tersedia atau stabil.
+- `prod.keys`, firmware, dan dump game milik Anda sendiri. Firmware berupa folder atau `.zip`; dump game berupa NSP/XCI
+  (NSZ/XCZ juga bisa) atau folder dump beserta update-nya.
+
+## Cara pasang
+
+1. Unduh APK dari halaman Releases repo fork ini (tag `v-poco-f1`) dan pasang (izinkan "Install unknown apps").
+2. Saat pertama dibuka, izinkan akses file ("Allow all files access" di Android 11+, atau izin Storage di Android 10).
+3. Tambahkan **Keys** (`prod.keys`), pilih **Game folder**, dan tambahkan **Firmware**.
+4. Tambahkan game dari dump Anda, lalu **Build** (persiapan di perangkat). Build game bisa lama di SD845; jangan tutup aplikasi.
+5. Sebelum bermain, buka **Settings › Readiness check** untuk melihat apakah driver Vulkan di HP Anda memenuhi syarat. Bila perlu,
+   pasang driver Turnip lewat **Settings › GPU driver**.
+6. Mulai game. Bila muncul peringatan Android 10-12, pilih **Continue**.
+
+## Catatan dan batasan yang diketahui
+
+- Aplikasi (launcher, library, settings, importer, save) dirancang tetap berjalan di Android 10 lewat lapisan `Api29`. Ini belum diuji
+  di perangkat; lihat `peanuts-docs/development/android/POCO-F1.md` untuk catatan teknis dan bagian yang belum terverifikasi.
+- Game membutuhkan Vulkan 1.3, timeline semaphore, dynamic rendering, dan placed memory maps. Bila driver (sistem atau Turnip) tidak
+  menyediakannya, readiness check akan menampilkan "Not ready for this game"; Anda tetap bisa mencoba dengan tombol "Try anyway".
+- Frame generation (LSFG/ZeroFG), upscaler DLSS/FSR, dan fitur dual-screen (AYN Thor) tidak dioptimalkan untuk Poco F1; di layar
+  tunggal companion tidak berjalan.
+- Tidak ada dukungan resmi dari upstream. Jangan laporkan bug fork ini ke upstream tanpa memastikan bug itu juga ada di upstream.
+
+---
+
+Di bawah ini adalah README asli upstream (tidak diubah), termasuk syarat aslinya (Android 13+, Snapdragon dengan Vulkan 1.3,
+RAM 12 GB disarankan).
+
+---
+
 <p align="center">
   <img src="app/images/logo.svg" alt="Peanuts Native" width="128">
 </p>

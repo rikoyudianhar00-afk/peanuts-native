@@ -412,10 +412,10 @@ public final class BottomScreen {
         Activity a = owner;
         if (a == null || !inApp() || a.isFinishing() || a.isDestroyed() || !PeanutsPrefs.bottomScreen(a)) { if (launch == null) hide(); return; }
         UI.removeCallbacks(leaveLater);
-        Display d = panel != null && panel.getDisplay() != null && panel.getDisplay().isValid() ? panel.getDisplay() : secondDisplay(a);
+        Display d = panel != null && dev.peanuts.app.Api29.display(panel) != null && dev.peanuts.app.Api29.display(panel).isValid() ? dev.peanuts.app.Api29.display(panel) : secondDisplay(a);
         if (d == null) { hide(); return; }
         if (d.getDisplayId() == activeGameDisplay) { hide(); return; }
-        if (panel != null && (panel.getDisplay() == null || panel.getDisplay().getDisplayId() != d.getDisplayId())) { dismiss(); }
+        if (panel != null && (dev.peanuts.app.Api29.display(panel) == null || dev.peanuts.app.Api29.display(panel).getDisplayId() != d.getDisplayId())) { dismiss(); }
         boolean was = showing();
         if (panel == null) {
             try { panel = new BottomPanel(a, d); }
@@ -435,7 +435,7 @@ public final class BottomScreen {
             return;
         }
         panel.setActive(on(d));
-        BackgroundFlow.field(a.getDisplay(), d);
+        BackgroundFlow.field(dev.peanuts.app.Api29.display(a), d);
         Launch l = launch;
         if (l != null && l.page) panel.showLaunch(l.titleId, l.name, l.icon, "Starting the game");
         else if (!started && pageExplain != null) panel.showExplain(pageExplain);
@@ -490,7 +490,7 @@ public final class BottomScreen {
     static Display secondDisplay(Activity a) {
         DisplayManager m = (DisplayManager) a.getSystemService(Context.DISPLAY_SERVICE);
         if (m == null) return null;
-        int own = a.getDisplay() != null ? a.getDisplay().getDisplayId() : Display.DEFAULT_DISPLAY;
+        int own = dev.peanuts.app.Api29.display(a) != null ? dev.peanuts.app.Api29.display(a).getDisplayId() : Display.DEFAULT_DISPLAY;
         return dev.peanuts.screens.Screens.deviceScreen(a, m, own);
     }
 
@@ -556,11 +556,11 @@ public final class BottomScreen {
         dev.peanuts.screens.Screens.log(a, "the launcher starts");   // which display is which, for a report
         displays = new DisplayManager.DisplayListener() {
             @Override public void onDisplayAdded(int id) { if (owner != null) dev.peanuts.screens.Screens.log(owner, "display " + id + " came"); show(); screensChanged(); }
-            @Override public void onDisplayRemoved(int id) { if (panel != null && panel.getDisplay() != null && panel.getDisplay().getDisplayId() == id) dismiss(); show(); screensChanged(); }
+            @Override public void onDisplayRemoved(int id) { if (panel != null && dev.peanuts.app.Api29.display(panel) != null && dev.peanuts.app.Api29.display(panel).getDisplayId() == id) dismiss(); show(); screensChanged(); }
             @Override public void onDisplayChanged(int id) {
                 BackgroundFlow.stale();
                 screensChanged();   // the second screen turned off or on: Row and Carousel take the facts to the cover, or give them back
-                Display d = panel != null ? panel.getDisplay() : null;
+                Display d = panel != null ? dev.peanuts.app.Api29.display(panel) : null;
                 if (d == null || d.getDisplayId() != id) return;
                 if (!panel.fits()) { dismiss(); show(); return; }
                 if (showing()) panel.setActive(on(d));   // the screen turned off or on

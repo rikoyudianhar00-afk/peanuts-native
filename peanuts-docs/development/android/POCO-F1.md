@@ -1,0 +1,62 @@
+# Poco F1 (beryllium) fork: Android 10 / API 29 notes
+
+Dokumen ini mencatat perubahan fork `poco-f1` untuk Xiaomi Poco F1 (Snapdragon 845, Adreno 630, Android 10 stok, API 29,
+arm64, RAM 6-8 GB) dan apa yang belum bisa diverifikasi tanpa HP fisik.
+
+## Status verifikasi
+
+- Diverifikasi di lingkungan build: APK arm64-v8a ter-build dan tertandatangani debug key; `minSdkVersion 29`; label
+  "Peanuts Native Poco F1"; berisi launcher, `libnxhost.so` (generic host), packer on-device, dan `libpeanuts_pack.so`.
+- **Tidak diverifikasi**: menjalankan APK di Android 10 (API 29) sungguhan; membuka launcher, library, settings, importer,
+  save; men-build game di perangkat; menjalankan game di Adreno 630 dengan driver sistem maupun Turnip; performa dan suhu.
+  Lingkungan build tidak punya emulator, HP, dump game, keys, atau firmware.
+
+## Yang diubah (ringkas)
+
+1. `app/build.gradle`
+   - `nxMinSdk` default 29 (rentang 29..33).
+   - Label default "Peanuts Native Poco F1" (`app_name`).
+2. `app/src/main/AndroidManifest.xml`
+   - `READ_EXTERNAL_STORAGE` (maxSdk 32) dan `WRITE_EXTERNAL_STORAGE` (maxSdk 29), `requestLegacyExternalStorage="true"`.
+3. `app/src/main/java/dev/peanuts/app/Api29.java` (baru) dan pemanggilnya
+   - `Api29.edgeToEdge(Window)`: `setDecorFitsSystemWindows(false)` di API 30+; flag `SYSTEM_UI_FLAG_LAYOUT_*` di API 29.
+   - `Api29.insets(WindowInsets, mask)`: `WindowInsets.Type` + `getInsets` di API 30+; `getSystemWindowInset*` /
+     `getStableInsetBottom` di API 29. Konstanta `BARS`, `CUTOUT`, `IME`, `STATUS` menggantikan `WindowInsets.Type.*`.
+   - `Api29.fitBars` / `hideBars`: `WindowInsetsController` di API 30+; flag immersive di API 29.
+   - `Api29.display(...)`: `Activity/Context/Dialog.getDisplay()` (API 30) → `WindowManager.getDefaultDisplay()` di API 29;
+     overload untuk `View` dan `Presentation` tetap memakai `getDisplay()` lama (API 17).
+   - `Api29.windowBounds(WindowManager)`: `getCurrentWindowMetrics()` (API 30) → `Display.getRealMetrics` di API 29.
+   - `Api29.vibrator(Context/InputDevice)`: `VibratorManager` (API 31) → `Vibrator` biasa / `InputDevice.getVibrator()` di API 29.
+   - `Api29.minimalPostProcessing(Display)`: `isMinimalPostProcessingSupported()` hanya di API 30+; false di API 29.
+   - `Api29.allFiles()`: `Environment.isExternalStorageManager()` (API 30) → cek izin `WRITE_EXTERNAL_STORAGE` di API 29.
+   - `Api29.openAllFiles(Activity)`: halaman All files access di API 30+; `requestPermissions` storage di API 29.
+   - Panggilan platform API 30+ hanya ada di kelas bersarang `Api29.Api30` / `Api29.Api31`, sehingga tidak dieksekusi di API 29.
+4. `Readiness.java`: baris `android.sdk` minimal 29; di Android 10-12 hasilnya WARNING ("Present, untested"), bukan FAIL.
+5. `GameActivity.java`: di Android 10-12, bila hanya ada peringatan, dialog "Ready, with limits" muncul sekali dengan tombol
+   Continue/Details/Back dan "Don't show this again". `android12Note` menyebut Android 10-12.
+6. Default grafis SD845 (bisa diubah pemain):
+   - Jendela 1280x720 (`Prefs.WINDOW_DEFAULT`), Resolution scale 0.5x (`ResScale.DEFAULT_QUARTERS = 2`).
+   - Frame cap default 30 fps (`Prefs.fpsCap` / `Prefs.paceCap`).
+   - `DM_VK_TEX_SOFT=1`, `DM_VK_TEX_SOFT_LEVELS=1`, `DM_VK_VEGETATION=0` (vegetasi penuh default off).
+   - `DM_VK_PCACHE=<files>/vk_pipelines-poco-f1.bin` (cache pipeline persisten di folder file aplikasi), `DM_VK_PREWARM=2`.
+   - `DM_NVN_SHDUMP` hanya bila toggle debug "Shader dump (debug)" di Game settings › Advanced dinyalakan (default mati).
+7. `PackService.java`: `setForegroundServiceBehavior` (API 30) dijaga dengan `SDK_INT >= 30`.
+
+## Yang berisiko / belum terverifikasi di Android 10
+
+- Semua fallback API 29 di `Api29` baru diuji dengan kompilasi, belum dijalankan. Perbedaan perilaku inset/edge-to-edge di
+  Android 10 bisa membuat tata letak bergeser (misalnya status bar atau navigation bar tidak transparan di beberapa layar).
+- Izin storage legacy di Android 10 (`targetSdk 35` + `requestLegacyExternalStorage="true"`): Android 10 masih menghormati flag
+  ini, tetapi pengguna harus memberi izin Storage saat diminta. Bila izin ditolak, kartu "Allow file access" tetap muncul.
+- `android:foregroundServiceType="dataSync"` dan `mediaPlayback` adalah API 29 (ada di Android 10). Perilaku pembatasan
+  foreground service Android 12+ tidak berlaku di Android 10.
+- Kode Java lain yang memakai API 30+ tanpa guard akan gagal dengan `NoSuchMethodError` saat dijalankan. Pencarian statis telah
+  dilakukan untuk pola yang diketahui (lihat daftar di atas), tetapi tidak ada emulator/CI lint API 29 yang memverifikasi semuanya.
+- Game tetap membutuhkan Vulkan 1.3 (timeline semaphore, dynamic rendering, placed memory maps). Driver sistem Android 10 untuk
+  Adreno 630 kemungkinan tidak memenuhi ini. **Turnip tidak dibundel.** Aplikasi hanya menyediakan tombol unduh dari rilis GitHub
+  (`DriverFetch`); ketersediaan build Turnip untuk Adreno 630 (a630) dan kestabilannya di Android 10 tidak diverifikasi.
+- Driver sistem tetap menjadi pilihan default (fallback). Bila Turnip dipasang dan bermasalah, pilih kembali "System" di
+  Settings › GPU driver.
+- Packer on-device (`packer/android/build.sh` / stage) tidak diubah untuk Android 10. Packer berjalan di proses :pack memakai
+  Python 3.14, translator .NET NativeAOT, dan SPIRV-Tools arm64; semua instruksi CPU-nya ARMv8-A dan API yang dipakai (NDK
+  android-33) tetap jalan di Android 10 selama tidak memakai API 34+ secara langsung.

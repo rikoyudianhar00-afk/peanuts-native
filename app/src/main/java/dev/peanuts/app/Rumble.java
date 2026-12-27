@@ -63,8 +63,7 @@ final class Rumble {
 
     Rumble(Context c) {
         context = c.getApplicationContext();
-        VibratorManager vm = c.getSystemService(VibratorManager.class);
-        Vibrator v = vm != null ? vm.getDefaultVibrator() : null;
+        Vibrator v = dev.peanuts.app.Api29.vibrator(c);
         phoneVibrator = v != null && v.hasVibrator() ? v : null;
         phone = phoneVibrator == null ? null : new Vib(phoneVibrator);
     }
@@ -93,12 +92,11 @@ final class Rumble {
         }
         InputDevice d = InputDevice.getDevice(device);
         if (d == null) return;
-        VibratorManager vm = d.getVibratorManager();
-        int[] ids = vm.getVibratorIds();
-        Motor v = ids.length > 0 ? new Vib(vm.getDefaultVibrator()) : (p == 0 ? phone : null);
+        Vibrator vv = dev.peanuts.app.Api29.vibrator(d);
+        Motor v = vv != null && vv.hasVibrator() ? new Vib(vv) : (p == 0 ? phone : null);
         float g = dev.peanuts.controllers.PadSetup.RUMBLE[dev.peanuts.controllers.PadPrefs.get(context, d).rumble];
         synchronized (this) { gain.put(p, g); }
-        if (set(p, v)) Native.note("rumble: player " + (p + 1) + " (" + d.getName() + ") on " + (v == null ? "no vibrator" : ids.length > 0 ? "the controller's vibrator" : "the phone's vibrator"));
+        if (set(p, v)) Native.note("rumble: player " + (p + 1) + " (" + d.getName() + ") on " + (v == null ? "no vibrator" : vv != null && vv.hasVibrator() ? "the controller's vibrator" : "the phone's vibrator"));
     }
 
     /** The host moved controllers to other players (GameActivity.padPlayers, Native.deviceFirst): every route is made again from the devices' players now */

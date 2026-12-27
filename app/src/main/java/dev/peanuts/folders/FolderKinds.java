@@ -144,7 +144,7 @@ public final class FolderKinds {
                 @Override public CharSequence state(android.content.Context c, String path) {
                     String l = FrontendMedia.layout(FrontendMedia.systemDir(new java.io.File(path)));
                     if (l != null) return l;
-                    return android.os.Environment.isExternalStorageManager() ? "No ES-DE or Cocoon pictures for the Switch in it" : "Allow all files access to read it";
+                    return dev.peanuts.app.Api29.allFiles() ? "No ES-DE or Cocoon pictures for the Switch in it" : "Allow all files access to read it";
                 }
             });
 

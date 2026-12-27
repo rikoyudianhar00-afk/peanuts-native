@@ -6,7 +6,10 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />   <!-- the game hold (dev.peanuts.GameHold) -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />   <!-- Overnight's alarm at the night's start (dev.peanuts.build.BuildService.nightAlarm); Android 14+ asks the player (LibrarySettings) -->
-    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
+    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />   <!-- Android 11+ All files access -->
+    <!-- Poco F1 fork: Android 10 (API 29) has no MANAGE_EXTERNAL_STORAGE; legacy storage permission + requestLegacyExternalStorage let the host open /storage paths -->
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />
     <!-- Internet: the launcher's driver download (DriverFetch), on the user's tap, and the release app's update check (Updater) -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />   <!-- build kits ready ahead wait for Wi-Fi (KitsAhead: the job's network constraint, a metered network) -->
@@ -29,6 +32,7 @@
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:theme="@android:style/Theme.DeviceDefault"
+        android:requestLegacyExternalStorage="true"
         android:extractNativeLibs="false"
         android:allowNativeHeapPointerTagging="false"
         android:largeHeap="true"

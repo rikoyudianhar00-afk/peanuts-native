@@ -90,7 +90,7 @@ final class SetupPage {
 
     static SetupSteps.State state(Activity a) {
         SetupSteps.State st = new SetupSteps.State();
-        st.access = Environment.isExternalStorageManager();
+        st.access = dev.peanuts.app.Api29.allFiles();
         st.keys = PeanutsPrefs.hasKeys(a) && !keysRejected;
         st.firmware = PeanutsPrefs.hasFonts(a);
         st.gameFolders = PeanutsPrefs.gameDirs(a).size();
@@ -156,7 +156,7 @@ final class SetupPage {
             fresh.setOrientation(LinearLayout.VERTICAL);
             primary = null;
             firstChoice = null;
-            drawnWithAccess = Environment.isExternalStorageManager();
+            drawnWithAccess = dev.peanuts.app.Api29.allFiles();
             screen(a, fresh, s, st, wide);
             BottomScreen.setup(a, explain(a, s, st));
             View lead = firstChoice != null ? firstChoice : primary;
@@ -245,7 +245,7 @@ final class SetupPage {
     /** What a step shows, in one string: the same twice, and the step is not built again (Home builds its box on every scan, resume and stale check) */
     private static String signature(Activity a, Step s, SetupSteps.State st) {
         StringBuilder b = new StringBuilder(s.key);
-        b.append('|').append(st.keys).append(st.firmware).append(st.keysLater).append(st.firmwareLater).append(keysRejected).append(Environment.isExternalStorageManager());
+        b.append('|').append(st.keys).append(st.firmware).append(st.keysLater).append(st.firmwareLater).append(keysRejected).append(dev.peanuts.app.Api29.allFiles());
         b.append('|').append(LibrarySettings.firmwareState()).append('|').append(PeanutsPrefs.firmwareDir(a));
         for (FolderKind k : new FolderKind[] {FolderKinds.GAMES, FolderKinds.ADDONS})
             for (String d : k.list(a)) b.append('|').append(k.key).append(':').append(d).append('=').append(holds(k, d));
@@ -335,7 +335,7 @@ final class SetupPage {
     static void resumed(Activity a) {
         if (a != owner || root == null || !(root.getParent() instanceof LinearLayout) || !needed(a)) return;
         chrome((LinearLayout) root.getParent(), false);   // also before the window is attached (the first start)
-        if (Environment.isExternalStorageManager() != drawnWithAccess) Library.changed(a);   // back from Android's All files access page: the step without its access chip, and a scan
+        if (dev.peanuts.app.Api29.allFiles() != drawnWithAccess) Library.changed(a);   // back from Android's All files access page: the step without its access chip, and a scan
     }
 
     /** Home's header and upstream's file access card (what stands before the box) hidden for the setup, shown again after it */
@@ -349,7 +349,7 @@ final class SetupPage {
                 if (v.getVisibility() == View.VISIBLE) { HIDDEN.put(v, Boolean.TRUE); v.setVisibility(View.GONE); }   // again after upstream's onResume showed its card
             } else if (HIDDEN.remove(v) != null) {
                 boolean access = i == 1;   // the card right under the header: upstream's file access card, which its onResume shows again when it is needed
-                v.setVisibility(access && Environment.isExternalStorageManager() ? View.GONE : View.VISIBLE);
+                v.setVisibility(access && dev.peanuts.app.Api29.allFiles() ? View.GONE : View.VISIBLE);
             }
         }
     }
@@ -550,7 +550,7 @@ final class SetupPage {
 
     private static void games(Activity a, LinearLayout body, SetupSteps.State st, List<View> buttons) {
         Flow chips = new Flow(a);
-        if (!Environment.isExternalStorageManager()) {
+        if (!dev.peanuts.app.Api29.allFiles()) {
             View access = chip(a, "lock", "Allow file access first", null, Chip.WARN, v -> LibrarySettings.openAccessSettings(a));
             chips.addView(access);
             firstChoice = access;
@@ -568,7 +568,7 @@ final class SetupPage {
         add.setTag("add:games");
         chips.addView(add);
         if (firstChoice == null) firstChoice = add;
-        if (Environment.isExternalStorageManager()) {   // #1384: Android's picker refuses the storage's top and Download, so these go in by path
+        if (dev.peanuts.app.Api29.allFiles()) {   // #1384: Android's picker refuses the storage's top and Download, so these go in by path
             File root = Environment.getExternalStorageDirectory(), download = new File(root, Environment.DIRECTORY_DOWNLOADS), games = new File(root, "Games");
             List<String> dirs = FolderKinds.GAMES.list(a);
             if (download.isDirectory() && FolderList.holding(dirs, download.getPath()) == null)

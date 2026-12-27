@@ -70,7 +70,7 @@ public final class KitsPage extends Activity {
         companions = getIntent().getBooleanExtra(COMPANIONS, false);
         wide = getResources().getConfiguration().screenWidthDp >= 640;
         if (saved != null) { filter = saved.getString("filter", "mine"); removing = saved.getBoolean("removing"); }
-        getWindow().setDecorFitsSystemWindows(false);
+        dev.peanuts.app.Api29.edgeToEdge(getWindow());
         FrameLayout frame = new FrameLayout(this);
         frame.setBackgroundColor(PUi.col(this, R.color.pn_bg));
         frame.addView(new PeanutBackgroundView(this), new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -95,7 +95,7 @@ public final class KitsPage extends Activity {
         page.addView(scroll, lp);
         frame.addView(page, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         page.setOnApplyWindowInsetsListener((v, in) -> {
-            Insets i = in.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
+            Insets i = dev.peanuts.app.Api29.insets(in, dev.peanuts.app.Api29.BARS | dev.peanuts.app.Api29.CUTOUT | dev.peanuts.app.Api29.IME);
             int g = PUi.dp(this, getResources().getConfiguration().screenWidthDp < 360 ? 16 : 20), w = getResources().getDisplayMetrics().widthPixels;
             int side = Math.max(g, (w - i.left - i.right - PUi.dp(this, 1040)) / 2);
             page.setPadding(i.left + side, i.top + PUi.dp(this, 8), i.right + side, 0);

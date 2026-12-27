@@ -44,13 +44,8 @@ public final class SystemBars {
     }
 
     static void fit(Window w) {
-        WindowInsetsController c = w.getInsetsController();
-        if (c == null) return;
-        if (w.getContext().getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE) {
-            c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
-            c.hide(WindowInsets.Type.systemBars());
-        } else {
-            c.show(WindowInsets.Type.systemBars());
-        }
+        if (w == null) return;
+        // Poco F1 fork: Api29.fitBars hides the bars in landscape and shows them in portrait, on Android 10 and newer alike
+        dev.peanuts.app.Api29.fitBars(w, w.getContext().getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE);
     }
 }

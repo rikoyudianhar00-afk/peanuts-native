@@ -103,8 +103,7 @@ public final class Pop {
     }
 
     private static void noBars(Window w) {
-        WindowInsetsController bars = w.getInsetsController();
-        if (bars != null) { bars.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE); bars.hide(WindowInsets.Type.systemBars()); }
+        dev.peanuts.app.Api29.hideBars(w);
     }
 
     private static java.lang.ref.WeakReference<android.app.Dialog> up;   // the newest dialog

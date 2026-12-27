@@ -603,12 +603,8 @@ public final class ControllersActivity extends Activity implements InputManager.
                     Vibrator oldVib = c.vibrator;
                     Vibrator newVib = oldVib;
                     try {
-                        android.os.VibratorManager vm = d.getVibratorManager();
-                        Vibrator found = null;
-                        if (vm != null) {
-                            int[] ids = vm.getVibratorIds();
-                            if (ids != null && ids.length > 0) found = vm.getDefaultVibrator();
-                        }
+                        Vibrator vm = dev.peanuts.app.Api29.vibrator(d);
+                        Vibrator found = vm != null && vm.hasVibrator() ? vm : null;
                         newVib = found;
                         c.vibrator = newVib;
                     } catch (Throwable e) {
@@ -727,8 +723,7 @@ public final class ControllersActivity extends Activity implements InputManager.
         DeviceCaps c = caps(d);
         if (c.vibrator != null) return c.vibrator;
         if (PadPrefs.kind(d) != PadKind.HANDHELD) return null;
-        android.os.VibratorManager sys = getSystemService(android.os.VibratorManager.class);
-        Vibrator v = sys == null ? null : sys.getDefaultVibrator();
+        Vibrator v = dev.peanuts.app.Api29.vibrator(this);
         return v != null && v.hasVibrator() ? v : null;
     }
 
