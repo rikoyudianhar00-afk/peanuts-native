@@ -25,6 +25,40 @@
 
 #define RED_ONCE(...) do { static _Atomic int once_; if (!atomic_exchange(&once_, 1)) LOG("[RED] " __VA_ARGS__); } while (0)
 
+// ---- Android 10 (API 29) shims: memfd_create, sem_clockwait and pthread_cond_clockwait are API 30 ----
+#if defined(__ANDROID__) && __ANDROID_API__ < 30
+// The memfd_create syscall (arm64: 279) exists on Android 10 kernels (4.9). If seccomp refuses it, the callers fall back as they do when it fails
+static int poco_memfd_create(const char *name, unsigned int flags) { return (int)syscall(__NR_memfd_create, name, flags); }
+// Wait on the real-time clock with a deadline converted from the monotonic one; the remaining time is computed again on every EINTR
+static int poco_abs_to_rt(const struct timespec *ts, struct timespec *rt) {
+    struct timespec now; clock_gettime(CLOCK_MONOTONIC, &now);
+    long long rem = (long long)(ts->tv_sec - now.tv_sec) * 1000000000LL + (ts->tv_nsec - now.tv_nsec);
+    if (rem < 0) rem = 0;
+    clock_gettime(CLOCK_REALTIME, rt);
+    rt->tv_sec += (time_t)(rem / 1000000000LL); rt->tv_nsec += (long)(rem % 1000000000LL);
+    if (rt->tv_nsec >= 1000000000L) { rt->tv_sec++; rt->tv_nsec -= 1000000000L; }
+    return rem == 0;
+}
+static int poco_sem_clockwait(sem_t *sem, clockid_t clk, const struct timespec *ts) {
+    (void)clk;
+    for (;;) {
+        struct timespec rt;
+        if (poco_abs_to_rt(ts, &rt)) { if (sem_trywait(sem) == 0) return 0; errno = ETIMEDOUT; return -1; }
+        if (sem_timedwait(sem, &rt) == 0) return 0;
+        if (errno != EINTR) return -1;
+    }
+}
+static int poco_cond_clockwait(pthread_cond_t *cv, pthread_mutex_t *mu, clockid_t clk, const struct timespec *ts) {
+    (void)clk;
+    struct timespec rt; poco_abs_to_rt(ts, &rt);
+    return pthread_cond_timedwait(cv, mu, &rt);
+}
+#else
+#define poco_memfd_create memfd_create
+#define poco_sem_clockwait sem_clockwait
+#define poco_cond_clockwait pthread_cond_clockwait
+#endif
+
 // ---- Object file conventions ----
 // The tables are ELF sections; the linker bounds each by __start_<name> / __stop_<name>. Weak: an image without the section has none
 #define TABLE(n) extern const char __start_##n[] __attribute__((weak, visibility("hidden"))), __stop_##n[] __attribute__((weak, visibility("hidden")));
@@ -92,7 +126,7 @@ int plat_mem_region(uint64_t addr, uint64_t *start, uint64_t *size, int *prot) {
 // arena is a memfd (plat_mem_reserve_shared), and a view is a second mmap of it. Page-aligned ranges inside the memfd only; anything else has no view
 static int g_shared_fd = -1; static uint8_t *g_shared; static size_t g_shared_len;
 void *plat_mem_reserve_shared(size_t size) {
-    int fd = memfd_create("nxnative modules", MFD_CLOEXEC);
+    int fd = poco_memfd_create("nxnative modules", MFD_CLOEXEC);
     if (fd < 0) { LOG("[RED] memfd_create errno %d: the modules have no writable view", errno); return NULL; }
     void *p = ftruncate(fd, (off_t)size) ? MAP_FAILED : mmap(NULL, size, PROT_NONE, MAP_SHARED, fd, 0);
     if (p == MAP_FAILED) { LOG("[RED] memfd of %#zx bytes not mapped (errno %d): the modules have no writable view", size, errno); close(fd); return NULL; }
@@ -358,14 +392,14 @@ void plat_sem_signal(plat_sem_t *s) { sem_post(&s->s); }
 int plat_sem_wait_ns(plat_sem_t *s, int64_t ns) {
     if (ns < 0) { while (sem_wait(&s->s)) if (errno != EINTR) return -1; return 0; }
     uint64_t dl = plat_clock_ns(CLOCK_MONOTONIC) + (uint64_t)ns; struct timespec ts = {(time_t)(dl / 1000000000ull), (long)(dl % 1000000000ull)};
-    while (sem_clockwait(&s->s, CLOCK_MONOTONIC, &ts)) if (errno != EINTR) return -1;
+    while (poco_sem_clockwait(&s->s, CLOCK_MONOTONIC, &ts)) if (errno != EINTR) return -1;
     return 0;
 }
 void plat_sem_destroy(plat_sem_t *s) { if (s) { sem_destroy(&s->s); free(s); } }
 int plat_cond_timedwait_rel(pthread_cond_t *cv, pthread_mutex_t *mu, const struct timespec *rel) {
     uint64_t dl = plat_clock_ns(CLOCK_MONOTONIC) + (uint64_t)rel->tv_sec * 1000000000ull + (uint64_t)rel->tv_nsec;
     struct timespec ts = {(time_t)(dl / 1000000000ull), (long)(dl % 1000000000ull)};
-    return pthread_cond_clockwait(cv, mu, CLOCK_MONOTONIC, &ts);
+    return poco_cond_clockwait(cv, mu, CLOCK_MONOTONIC, &ts);
 }
 
 typedef struct qjob { void (*fn)(void *); void *ctx; struct qjob *next; } qjob;
