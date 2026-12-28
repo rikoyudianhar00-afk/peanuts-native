@@ -16,6 +16,8 @@ env:
   FIX2_SHA256: 006efd469e6c9532889003f7843540f72af0e27f670e8a744ecc5d0ab979cfe5
   FIX3_URL: https://envs.sh/DsKyZ6IA.gz
   FIX3_SHA256: b21a11f2bf36ad03f0c913d4298b3c2c2af2e144865199d032fc58ff79b6418e
+  FIX4_URL: https://envs.sh/9Cc4ZnHm.gz
+  FIX4_SHA256: f9e496b2d26b95967577e8bafb406653b1954c3df81f46c000c09fad5e7a3b7a
 
 jobs:
   apply:
@@ -68,6 +70,13 @@ jobs:
             git apply --whitespace=nowarn /tmp/poco-f1-fix3.patch
             changed=1
           fi
+          if ! grep -q '?attr/pnCard' app/src/main/res/drawable/pn_dialog_bg.xml 2>/dev/null; then
+            get "$FIX4_URL" /tmp/poco-f1-fix4.patch.gz
+            echo "$FIX4_SHA256  /tmp/poco-f1-fix4.patch.gz" | sha256sum -c -
+            gunzip -c /tmp/poco-f1-fix4.patch.gz > /tmp/poco-f1-fix4.patch
+            git apply --whitespace=nowarn /tmp/poco-f1-fix4.patch
+            changed=1
+          fi
           if [ "$changed" = 0 ]; then echo "already applied"; exit 0; fi
           git status --short | head -80
           git add -A
@@ -94,6 +103,14 @@ jobs:
           test -f app/src/main/res/drawable/pn_window_bg.xml
           grep -q "@drawable/pn_window_bg" app/src/main/res/values/peanuts_theme.xml
           grep -q "@drawable/pn_window_bg" app/src/main/res/values-night/peanuts_theme.xml
+          grep -q '?attr/pnCard' app/src/main/res/drawable/pn_dialog_bg.xml
+          grep -q 'android:colorBackground">@color/pn_classic_bg' app/src/main/res/values/peanuts_theme.xml
+          if grep -rn '@color/pn_' app/src/main/res --include=*.xml | grep -v '/res/color' | grep -v 'pn_classic_'; then
+            echo "unsafe @color/pn_ reference found"; exit 1
+          fi
+          test ! -e app/src/main/res/color/pn_parts_sheet.xml
+          test ! -e app/src/main/res/color/pn_parts_frost.xml
+          python3 -m unittest tests.test_themes.Api29FrameworkResources
           head -1 README.md
       - uses: actions/setup-java@v4
         with:
@@ -136,32 +153,32 @@ jobs:
           set -e
           cd app
           echo "sdk.dir=$ANDROID_SDK_ROOT" > local.properties
-          ./gradlew --no-daemon -PnxApp=peanuts -PnxLabel="Peanuts Native Poco F1" -PnxPackStage="$RUNNER_TEMP/stagework/stage" -PnxVersion=0.2.3-pocof1.1 -PnxVersionCode=20302 apk
+          ./gradlew --no-daemon -PnxApp=peanuts -PnxLabel="Peanuts Native Poco F1" -PnxPackStage="$RUNNER_TEMP/stagework/stage" -PnxVersion=0.2.3-pocof1.2 -PnxVersionCode=20303 apk
           ls -la out/
       - name: Check APK (minSdk, label, arm64)
         run: |
           set -e
           "$ANDROID_SDK_ROOT/build-tools/36.0.0/aapt2" dump badging app/out/nxnative-android-peanuts.apk | grep -E "package:|sdkVersion|targetSdkVersion|application-label:|native-code" | head -12
           "$ANDROID_SDK_ROOT/build-tools/36.0.0/apksigner" verify --print-certs app/out/nxnative-android-peanuts.apk | head -4
-      - name: Publish release v-poco-f1.1
+      - name: Publish release v-poco-f1.2
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -e
           mkdir -p dist
-          cp app/out/nxnative-android-peanuts.apk dist/peanuts-native-poco-f1-0.2.3-pocof1.1-arm64.apk
-          (cd dist && sha256sum peanuts-native-poco-f1-0.2.3-pocof1.1-arm64.apk > SHA256SUMS.txt && cat SHA256SUMS.txt)
+          cp app/out/nxnative-android-peanuts.apk dist/peanuts-native-poco-f1-0.2.3-pocof1.2-arm64.apk
+          (cd dist && sha256sum peanuts-native-poco-f1-0.2.3-pocof1.2-arm64.apk > SHA256SUMS.txt && cat SHA256SUMS.txt)
           cat > "$RUNNER_TEMP/notes.md" <<'EOF'
           **Peanuts Native Poco F1** — fork tidak resmi untuk Xiaomi Poco F1 (beryllium: Snapdragon 845, Adreno 630, Android 10 stok / API 29, arm64, RAM 6-8 GB).
 
           - APK arm64-v8a, ditandatangani debug key, `minSdk 29`, `targetSdk 35`, label "Peanuts Native Poco F1".
-          - **0.2.3-pocof1.1**: memperbaiki force close saat start di Android 10 (API 29). `windowBackground` tema tidak lagi memakai `@color/pn_bg` (yang gagal di-inflate sebagai StateListDrawable di API 29), tetapi drawable shape `@drawable/pn_window_bg`. Pakai rilis ini, bukan v-poco-f1.
+          - **0.2.3-pocof1.2**: memperbaiki force close saat start di Android 10 (API 29) secara tuntas. `windowBackground` memakai drawable shape `@drawable/pn_window_bg`; `android:colorBackground` dan `android:colorPrimaryDark` memakai warna polos `@color/pn_classic_bg`/`@color/pn_classic_card`; semua tema, style, ikon, dan drawable memakai `?attr/pn*`, bukan `@color/pn_*` (color state list berisi atribut tema yang gagal di-inflate framework di API 29). `res/color/pn_*.xml` tetap ada hanya untuk `getColor` di Java, jadi ganti tema tetap berjalan. Pakai rilis ini; jangan pakai v-poco-f1 atau v-poco-f1.1.
           - Launcher, library, settings, packer on-device, dan host generik ada di dalam APK.
           - Perubahan: minSdk 29 + lapisan kompatibilitas `Api29` (insets, system bars, display, vibrator, window bounds, All files access legacy), gate Android 13 dilonggarkan (Android 10-12 boleh dicoba dengan peringatan), default grafis SD845 (jendela 720p, render scale 0.5x, frame cap 30, soft textures, vegetasi off, shader cache persisten + prewarm 2 thread, shader dump debug off), judul/README fork.
           - **Belum diuji di HP fisik Poco F1.** Performa di SD845 belum tentu lancar. Game butuh Vulkan 1.3; driver sistem Android 10 Adreno 630 umumnya Vulkan 1.1, jadi kemungkinan perlu driver Turnip (Settings › GPU driver). Tidak ada driver yang dibundel.
           - Tidak berisi game, keys, atau firmware. Anda butuh dump game, `prod.keys`, dan firmware milik Anda sendiri.
           - Detail teknis: `peanuts-docs/development/android/POCO-F1.md`. GPL-3.0-or-later, fork dari igawa6/peanuts-native.
           EOF
-          gh release delete v-poco-f1.1 --yes --cleanup-tag 2>/dev/null || true
-          gh release create v-poco-f1.1 dist/peanuts-native-poco-f1-0.2.3-pocof1.1-arm64.apk dist/SHA256SUMS.txt --target poco-f1 --title "Peanuts Native Poco F1 — v0.2.3-pocof1.1 (fix crash start Android 10 / API 29, arm64)" --notes-file "$RUNNER_TEMP/notes.md"
-          gh release view v-poco-f1.1 --json url,assets -q '.url, (.assets[] | .name + " " + (.size|tostring))'
+          gh release delete v-poco-f1.2 --yes --cleanup-tag 2>/dev/null || true
+          gh release create v-poco-f1.2 dist/peanuts-native-poco-f1-0.2.3-pocof1.2-arm64.apk dist/SHA256SUMS.txt --target poco-f1 --title "Peanuts Native Poco F1 — v0.2.3-pocof1.2 (fix crash start Android 10 / API 29 lengkap, arm64)" --notes-file "$RUNNER_TEMP/notes.md"
+          gh release view v-poco-f1.2 --json url,assets -q '.url, (.assets[] | .name + " " + (.size|tostring))'
