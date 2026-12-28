@@ -20,6 +20,8 @@ env:
   FIX4_SHA256: f9e496b2d26b95967577e8bafb406653b1954c3df81f46c000c09fad5e7a3b7a
   FIX5_URL: https://envs.sh/DCEQ3ijb.gz
   FIX5_SHA256: 1333d72f85790082bfad7097ccf88ffa22c5f77a95b09969f41691ae9834abad
+  FIX6_URL: https://envs.sh/jWtjxUuP.gz
+  FIX6_SHA256: 8783e23f7181684627259ddb25fc204477f5abb4a7ebef682a183ce23f68f45a
 
 jobs:
   apply:
@@ -86,6 +88,13 @@ jobs:
             git apply --whitespace=nowarn /tmp/poco-f1-fix5.patch
             changed=1
           fi
+          if ! grep -q '^import android.os.Build;' app/src/main/java/dev/peanuts/app/UsbPad.java || ! grep -q '^import android.os.Build;' app/src/main/java/dev/peanuts/app/Updater.java; then
+            get "$FIX6_URL" /tmp/poco-f1-fix6.patch.gz
+            echo "$FIX6_SHA256  /tmp/poco-f1-fix6.patch.gz" | sha256sum -c -
+            gunzip -c /tmp/poco-f1-fix6.patch.gz > /tmp/poco-f1-fix6.patch
+            git apply --whitespace=nowarn /tmp/poco-f1-fix6.patch
+            changed=1
+          fi
           if [ "$changed" = 0 ]; then echo "already applied"; exit 0; fi
           git status --short | head -80
           git add -A
@@ -121,6 +130,8 @@ jobs:
           test ! -e app/src/main/res/color/pn_parts_frost.xml
           grep -q 'productInfoMethod' app/src/main/java/dev/peanuts/screens/Screens.java
           test -f app/src/main/java/dev/peanuts/app/ExitInfo.java
+          grep -q '^import android.os.Build;' app/src/main/java/dev/peanuts/app/UsbPad.java
+          grep -q '^import android.os.Build;' app/src/main/java/dev/peanuts/app/Updater.java
           python3 -m unittest tests.test_themes.Api29FrameworkResources tests.test_api29
           head -1 README.md
       - uses: actions/setup-java@v4
@@ -164,22 +175,7 @@ jobs:
           set -e
           cd app
           echo "sdk.dir=$ANDROID_SDK_ROOT" > local.properties
-          set +e
-          ./gradlew --no-daemon -PnxApp=peanuts -PnxLabel="Peanuts Native Poco F1" -PnxPackStage="$RUNNER_TEMP/stagework/stage" -PnxVersion=0.2.3-pocof1.3 -PnxVersionCode=20304 apk > /tmp/gradle.log 2>&1
-          code=$?
-          set -e
-          tail -n 80 /tmp/gradle.log
-          if [ "$code" != 0 ]; then
-            cd ..
-            tail -n 400 /tmp/gradle.log > build-error.log || true
-            git config user.name "poco-f1-log"
-            git config user.email "poco-f1@users.noreply.github.com"
-            git checkout -B poco-f1-buildlog
-            git add -f build-error.log
-            git commit -m "Gradle build error log [poco-f1-applied]" || true
-            git push -f origin HEAD:refs/heads/poco-f1-buildlog || true
-            exit "$code"
-          fi
+          ./gradlew --no-daemon -PnxApp=peanuts -PnxLabel="Peanuts Native Poco F1" -PnxPackStage="$RUNNER_TEMP/stagework/stage" -PnxVersion=0.2.3-pocof1.3 -PnxVersionCode=20304 apk
           ls -la out/
       - name: Check APK (minSdk, label, arm64)
         run: |
