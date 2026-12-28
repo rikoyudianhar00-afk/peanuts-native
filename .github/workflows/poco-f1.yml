@@ -63,7 +63,7 @@ jobs:
             git apply --whitespace=nowarn /tmp/poco-f1-fix2.patch
             changed=1
           fi
-          if ! grep -q pn_window_bg app/src/main/res/drawable/pn_window_bg.xml 2>/dev/null; then
+          if ! grep -q 'android:color="?attr/pnBg"' app/src/main/res/drawable/pn_window_bg.xml 2>/dev/null; then
             get "$FIX3_URL" /tmp/poco-f1-fix3.patch.gz
             echo "$FIX3_SHA256  /tmp/poco-f1-fix3.patch.gz" | sha256sum -c -
             gunzip -c /tmp/poco-f1-fix3.patch.gz > /tmp/poco-f1-fix3.patch
