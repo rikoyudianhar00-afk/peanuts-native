@@ -14,6 +14,10 @@ arm64, RAM 6-8 GB) dan apa yang belum bisa diverifikasi tanpa HP fisik.
   `java.lang.NoSuchMethodError: No virtual method getDeviceProductInfo()... at dev.peanuts.screens.Screens.productInfo(Screens.java:168)`
   (API 31 dipanggil langsung; `try/catch RuntimeException` tidak menangkap `Error`). Perbaikannya ada di `0.2.3-pocof1.3`
   (tag `v-poco-f1.3`). Lihat bagian "Perbaikan 0.2.3-pocof1.3" di bawah.
+- Rilis `0.2.3-pocof1.3` sudah bisa jalan sampai tahap build/run game di Poco F1, tetapi crash native `SIGSEGV`
+  (`SEGV_ACCERR`, pc di `base.apk`) di thread `nxreadiness` saat `nxhost_vk_readiness` memuat driver Vulkan kustom lewat
+  `/memfd:/system/lib64/libvulkan.so`. Perbaikannya ada di `0.2.3-pocof1.4` (tag `v-poco-f1.4`). Lihat bagian
+  "Perbaikan 0.2.3-pocof1.4" di bawah.
 - **Tidak diverifikasi**: menjalankan APK di Android 10 (API 29) sungguhan; membuka launcher, library, settings, importer,
   save; men-build game di perangkat; menjalankan game di Adreno 630 dengan driver sistem maupun Turnip; performa dan suhu.
   Lingkungan build tidak punya emulator, HP, dump game, keys, atau firmware.
@@ -148,6 +152,56 @@ salah guard `>= 30`, `setRequireUserAction`, `Build.SOC_MANUFACTURER/SOC_MODEL`,
 **Belum terverifikasi:** menjalankan `0.2.3-pocof1.3` di HP Poco F1 fisik (start, Home, library, settings, build, run game).
 Lingkungan build tidak punya emulator/HP Android 10.
 
+## Perbaikan 0.2.3-pocof1.4: crash native saat readiness memuat driver Vulkan
+
+**Laporan setelah 0.2.3-pocof1.3:** APK sekarang bisa jalan sampai build/run game, lalu crash native `SIGSEGV` (code 2,
+`SEGV_ACCERR`, `pc` = `fault addr` di `base.apk`) di thread `nxreadiness`: `GameActivity.lambda$readinessHold$20` →
+`Native.readiness` → `nxhost_vk_readiness` → `libvulkan.so` dari `/memfd:/system/lib64/libvulkan.so` → lompat ke alamat
+`base.apk` + `0x130`.
+
+**Akar masalah:**
+
+1. `0.2.3-pocof1.3` dikemas dengan `useLegacyPackaging=false` dan `extractNativeLibs=false` (semua `.so` dipetakan langsung
+dari dalam APK). Saat driver kustom dipilih, `vka_driver.c` memberi `DM_VK_HOOKDIR` = folder `libnxhost.so` di dalam APK
+(`.../base.apk!/lib/arm64-v8a/`), lalu libadrenotools memuat `libmain_hook.so`/`libhook_impl.so` dari situ ke linker
+namespace privat. Itu bertentangan dengan syarat libadrenotools (hook harus file hasil ekstraksi di `nativeLibraryDir`). Di
+Android 10, panggilan hook dari loader Vulkan berakhir sebagai lompatan ke mapping yang tidak bisa dieksekusi di `base.apk`
+(`SEGV_ACCERR`), bukan `dlopen` gagal yang bisa dilaporkan. Ini bukan masalah `memfd` untuk `libvulkan.so` itu sendiri;
+memfd memang dipakai libadrenotools di Android 10+, tetapi hook-nya harus berasal dari folder native lib yang diekstrak.
+2. Setelah hook benar, loader Vulkan bawaan Android 10 melaporkan versi 1.1 (`vkEnumerateInstanceVersion`), walaupun driver
+   Turnip di belakangnya menyediakan Vulkan 1.3. Kode lama menolak `vk.instance < 1.3` di `vka_dev.c` dan readiness, sehingga
+   driver kustom yang valid pun akan dianggap gagal. Loader Android 10 menerima instance `apiVersion` 1.3 dan meneruskan
+   perintah baru ke driver.
+
+**Perubahan:**
+
+- `app/build.gradle`: `jniLibs { useLegacyPackaging true }`; `AndroidManifest.xml`: `android:extractNativeLibs="true"`.
+  Semua library arm64 diekstrak ke `nativeLibraryDir` saat instal; ELF tetap 16 KB aligned.
+- `GpuDriver.env`: menambahkan `DM_VK_HOOKDIR=<nativeLibraryDir>` saat driver kustom dipakai (readiness dan start game).
+- `vka_driver.c` + `vka.h`: `vka_driver_error()` menyimpan alasan driver gagal dimuat; folder hook di dalam APK (`!/` atau
+  `.apk!`) atau hook yang tidak ada ditolak dengan pesan jelas dan fallback ke driver sistem, bukan crash. `driver_open`
+  memeriksa `libmain_hook.so` dan `libhook_impl.so` ada sebagai file biasa.
+- `vka_readiness.c`: menulis `vk.loader=<versi loader>`, `driver.error=<alasan>` bila ada; bila driver kustom aktif dan loader
+  < 1.3, instance diminta dengan `apiVersion` 1.3 dan `vk.instance` melaporkan 1.3 (versi driver tetap di `vk.api`).
+- `vka_dev.c`: menerima loader < 1.3 hanya bila driver kustom aktif (`vka_driver_tag()`), membuat instance 1.3; tanpa driver
+  kustom tetap menolak dengan pesan untuk memasang driver Vulkan 1.3 di Settings › GPU driver.
+- `Readiness.java` + `GameActivity.java`: pemeriksaan `driver.error` (FAIL bila fallback sistem < 1.3, WARNING bila
+  fallback sudah 1.3); kegagalan `vk.api`/`vk.instance` kini menyebut langkah perbaikan: buka Settings › GPU driver dan
+  pasang/pilih driver Vulkan 1.3 (misalnya Turnip). Tidak ada crash native; pengguna mendapat dialog "Not ready for this game"
+  dengan tombol Try anyway/Back/Details.
+- `ReadinessJvmTest.java`: kasus Android 10 loader 1.1 + driver kustom 1.3 lolos, driver sistem 1.1 gagal dengan pesan
+  Settings › GPU driver, `driver.error` FAIL saat fallback 1.1 dan WARNING saat fallback 1.3.
+- `tests/test_pocof1_vulkan_loader.py` (baru): memeriksa packaging ekstrak, `DM_VK_HOOKDIR` dari `nativeLibraryDir`, validasi
+  hook di `vka_driver.c`, `driver.error`/`vk.loader`/instance 1.3 di readiness, penerimaan loader lama di replay, dan pesan
+  error di Java. Workflow fork menjalankan tes ini bersama `tests.test_api29` dan `tests.test_themes.Api29FrameworkResources`.
+- `README.md` dan dokumen ini diperbarui untuk `0.2.3-pocof1.4`.
+
+**Verifikasi di lingkungan build:** APK dan rilis dibangun lewat GitHub Actions; `aapt2`/`apksigner`/sha256 diperiksa;
+unit test statis dan JVM lulus. Lihat laporan rilis `v-poco-f1.4`.
+
+**Belum terverifikasi:** menjalankan `0.2.3-pocof1.4` di HP Poco F1 fisik: readiness dengan Turnip terpasang, start game,
+render, dan performa. Lingkungan build tidak punya emulator/HP Android 10, driver Turnip, dump game, keys, atau firmware.
+
 ## Yang diubah (ringkas)
 
 1. `app/build.gradle`
@@ -191,6 +245,9 @@ Lingkungan build tidak punya emulator/HP Android 10.
   ini, tetapi pengguna harus memberi izin Storage saat diminta. Bila izin ditolak, kartu "Allow file access" tetap muncul.
 - `android:foregroundServiceType="dataSync"` dan `mediaPlayback` adalah API 29 (ada di Android 10). Perilaku pembatasan
   foreground service Android 12+ tidak berlaku di Android 10.
+- `useLegacyPackaging=true`/`extractNativeLibs=true` membuat library native diekstrak saat instal (ukuran penyimpanan
+  bertambah dan APK tidak lagi memetakan `.so` langsung dari APK). Ini syarat libadrenotools agar hook driver kustom berupa
+  file biasa di `nativeLibraryDir`; tanpa itu driver kustom crash di Android 10.
 - Panggilan API 30+ sudah diaudit dengan `javac` terhadap `android-29/android.jar`, scan constant pool, dan tes statis
   `tests/test_api29.py` (dijalankan di workflow fork), tetapi tidak ada emulator/HP Android 10 di lingkungan build yang menjalankan
   semua jalur kode. Bila masih ada crash `NoSuchMethodError`/`NoClassDefFoundError` di HP, kirim stack trace-nya.

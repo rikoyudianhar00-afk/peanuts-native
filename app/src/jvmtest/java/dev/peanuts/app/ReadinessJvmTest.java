@@ -59,6 +59,23 @@ public final class ReadinessJvmTest {
         check(f.get("driver.info").equals("v1 = one") && f.get("ram_gib").equals("14.7") && f.get("android.sdk").equals("36"), "facts: the first '=' splits; the launcher's own");
         List<Readiness.Check> l = Readiness.evaluate(f, rows);
         check(!Readiness.any(l, Readiness.Status.FAIL) && !Readiness.any(l, Readiness.Status.WARNING), "all present: " + l);
+        // Android 10-12: the system loader reports 1.1 while a custom Turnip driver provides Vulkan 1.3 through it (vk.instance is the effective 1.3 instance)
+        String android10 = all.replace("vk.instance=1.4.0", "vk.loader=1.1.0\nvk.instance=1.3.0").replace("vk.api=1.4.295", "vk.api=1.3.0")
+                .replace("driver.custom=\n", "driver.custom=Turnip_26.1\n");
+        List<Readiness.Check> a10 = Readiness.evaluate(Readiness.merge(android10, 14.66, 29), rows);
+        check(!Readiness.any(a10, Readiness.Status.FAIL) && find(a10, "Vulkan 1.3 loader").status == Readiness.Status.PASS && find(a10, "Vulkan 1.3 GPU driver").status == Readiness.Status.PASS,
+                "Android 10 loader 1.1 with a custom Vulkan 1.3 driver: " + a10);
+        // Android 10 with the system driver (Vulkan 1.1): both Vulkan rows fail and say where to get a Vulkan 1.3 driver
+        String sys10 = all.replace("vk.instance=1.4.0", "vk.loader=1.1.0\nvk.instance=1.1.0").replace("vk.api=1.4.295", "vk.api=1.1.0");
+        List<Readiness.Check> s10 = Readiness.evaluate(Readiness.merge(sys10, 14.66, 29), rows);
+        check(find(s10, "Vulkan 1.3 loader").status == Readiness.Status.FAIL && find(s10, "Vulkan 1.3 loader").message.contains("Settings \u203a GPU driver")
+                && find(s10, "Vulkan 1.3 GPU driver").status == Readiness.Status.FAIL && find(s10, "Vulkan 1.3 GPU driver").message.contains("Settings \u203a GPU driver"), "Android 10 system driver guidance: " + s10);
+        // The picked driver did not load: a failure when the system fallback is below 1.3 (Android 10), a warning when the fallback already has 1.3
+        List<Readiness.Check> derrF = Readiness.evaluate(Readiness.merge(sys10 + "driver.error=hooks are inside the APK\n", 14.66, 29), rows);
+        check(find(derrF, "GPU driver failed to load").status == Readiness.Status.FAIL && find(derrF, "GPU driver failed to load").message.contains("hooks are inside the APK")
+                && find(derrF, "GPU driver failed to load").message.contains("Settings \u203a GPU driver"), "driver load failure on Android 10: " + derrF);
+        List<Readiness.Check> derrW = Readiness.evaluate(Readiness.merge(all.replace("driver.custom=\n", "driver.custom=\ndriver.error=bad driver file\n"), 14.66, 36), rows);
+        check(find(derrW, "GPU driver failed to load").status == Readiness.Status.WARNING && !Readiness.any(derrW, Readiness.Status.FAIL), "driver load failure with a 1.3 fallback is a warning: " + derrW);
         // #47 advertised placed maps fail their guest-buffer remap; a tested alias still works.
         List<Readiness.Check> brokenMaps = Readiness.evaluate(Readiness.merge(all + "memory.placedUsable=0\nmemory.placedProbe=failed placed remap (-5)\n", 14.66, 36), rows);
         check(Readiness.any(brokenMaps, Readiness.Status.FAIL) && brokenMaps.stream().anyMatch(c -> c.status == Readiness.Status.FAIL && c.message.contains("remap test failed")), "advertised but unusable maps fail");

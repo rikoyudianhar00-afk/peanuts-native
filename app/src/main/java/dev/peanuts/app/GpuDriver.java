@@ -101,6 +101,10 @@ final class GpuDriver {
         Info i = selected(c, titleId);
         if (i == null) return "GPU driver: system";
         env.add("DM_VK_DRIVER=" + i.dir.getPath());
+        // libadrenotools loads its hook libraries (libmain_hook.so, libhook_impl.so) from the extracted native library folder. Inside the APK they crash
+        // Android 10's Vulkan loader, so pass the real nativeLibraryDir explicitly (the APK is packaged with extracted native libraries).
+        String nativeDir = c.getApplicationInfo().nativeLibraryDir;
+        if (nativeDir != null && !nativeDir.isEmpty()) env.add("DM_VK_HOOKDIR=" + nativeDir);
         return "GPU driver: " + i.label() + " (" + i.dir + ")";
     }
 

@@ -127,6 +127,16 @@ final class Readiness {
         // error: the driver answered and failed (no Vulkan library, no instance, no GPU): the game cannot run either. unchecked: nobody answered (the check timed out,
         // or the host cannot report): nothing is known, so nothing is called missing; one warning says the GPU was not checked
         String err = facts.get("error"), unchecked = facts.get("unchecked");
+        // The picked custom driver could not be loaded (missing hooks, unsupported file, load failure): the host fell back to the system driver.
+        // It is a failure when the fallback does not reach Vulkan 1.3 (the usual Android 10 case) and a warning when it does.
+        String derr = facts.get("driver.error");
+        if (derr != null && !derr.isEmpty()) {
+            boolean fallback13 = compare(facts.getOrDefault("vk.api", "0"), "1.3") >= 0;
+            out.add(new Check("GPU driver failed to load", fallback13 ? Status.WARNING : Status.FAIL,
+                    "The picked GPU driver could not be loaded (" + derr + "). The system driver is being used instead. "
+                    + "Open Settings \u203a GPU driver, install or pick a Vulkan 1.3 driver for this phone (for example Turnip), then try again.",
+                    "driver", "driver.error"));
+        }
         List<Req> all = new ArrayList<>(HOST);
         all.addAll(game);
         List<String> failed = new ArrayList<>(), seen = new ArrayList<>();
@@ -168,6 +178,10 @@ final class Readiness {
                 String msg = (r.required ? "This device lacks it; this game needs it. " : "Missing: this game runs without it, with less. ")
                         + (r.why.isEmpty() ? "" : r.why.substring(0, 1).toUpperCase(Locale.ROOT) + r.why.substring(1) + ". ")
                         + "(" + label(r.fact) + " " + shown + ", needs " + r.min + ")";
+                if (r.required && r.fact.equals("vk.api"))
+                    msg += " Install or pick a Vulkan 1.3 GPU driver for this phone (for example Turnip) in Settings \u203a GPU driver, then try again.";
+                else if (r.required && r.fact.equals("vk.instance"))
+                    msg += " A Vulkan 1.3 custom GPU driver (for example Turnip) picked in Settings \u203a GPU driver can provide Vulkan 1.3 through Android's older loader.";
                 out.add(new Check(r.title, r.required ? Status.FAIL : Status.WARNING, msg, r.fact.equals("ram_gib") ? "memory" : "driver", r.fact));
             }
         }

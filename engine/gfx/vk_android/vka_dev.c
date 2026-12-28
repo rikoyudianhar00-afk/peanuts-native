@@ -172,8 +172,15 @@ static int init_once(void) {
 #define G(f) vk.f = (PFN_##f)vk.vkGetInstanceProcAddr(NULL, #f);
     VKA_GLOBAL_FNS(G)
 #undef G
-    uint32_t api = VK_API_VERSION_1_0; if (vk.vkEnumerateInstanceVersion) vk.vkEnumerateInstanceVersion(&api);
-    if (api < VK_API_VERSION_1_3) { VRED("Vulkan instance %u.%u: the replay needs 1.3", VK_API_VERSION_MAJOR(api), VK_API_VERSION_MINOR(api)); return 0; }
+    uint32_t loader = VK_API_VERSION_1_0; if (vk.vkEnumerateInstanceVersion) vk.vkEnumerateInstanceVersion(&loader);
+    uint32_t api = loader;
+    if (api < VK_API_VERSION_1_3) {
+        // Android 10-12's loader reports 1.0/1.1/1.2 but accepts a 1.3 instance apiVersion and forwards the newer entry points to the driver.
+        // A custom driver (Turnip) loaded through libadrenotools can provide Vulkan 1.3 that way; the system driver on Android 10 cannot.
+        if (!vka_driver_tag()) { VRED("Vulkan instance %u.%u: the replay needs 1.3 (install a Vulkan 1.3 GPU driver in Settings › GPU driver)", VK_API_VERSION_MAJOR(api), VK_API_VERSION_MINOR(api)); return 0; }
+        VLOG("Vulkan loader %u.%u with custom driver %s: creating a 1.3 instance", VK_API_VERSION_MAJOR(api), VK_API_VERSION_MINOR(api), vka_driver_tag());
+        api = VK_API_VERSION_1_3;
+    }
     uint32_t ne = 0; vk.vkEnumerateInstanceExtensionProperties(NULL, &ne, NULL);
     VkExtensionProperties *ie = calloc(ne ? ne : 1, sizeof *ie); vk.vkEnumerateInstanceExtensionProperties(NULL, &ne, ie);
     const char *iext[4]; uint32_t niext = 0;

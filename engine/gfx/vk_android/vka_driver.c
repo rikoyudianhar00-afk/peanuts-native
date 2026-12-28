@@ -6,15 +6,19 @@
 //   DM_VK_DRIVER=<folder>   the folder holds the driver and its meta.json ("libraryName": the .so to load), as the driver zips Eden and others use
 //   DM_VK_DRIVER=<path>.so  that library (its folder must hold whatever else it loads)
 //   unset, empty, "system"  the system libvulkan.so, as before
-// DM_VK_HOOKDIR overrides where the hook libraries are (by default the folder libnxhost.so was loaded from, inside the APK). Restart only (vka_ctl.c g_restart).
-// A driver that fails to load falls back to the system one, with a [RED] line saying why.
+// DM_VK_HOOKDIR overrides where the hook libraries are (by default the folder libnxhost.so was loaded from, which must be the extracted native library folder).
+// libadrenotools requires the hook libraries to be extracted files (useLegacyPackaging / extractNativeLibs=true): loading them from base.apk!... in the
+// private hook namespace crashes Android 10's Vulkan loader, so a hook folder inside the APK is refused here and the system driver is used with a clear error.
+// Restart only (vka_ctl.c g_restart). A driver that fails to load falls back to the system one, with a [RED] line and vka_driver_error saying why.
 #include "vka.h"
 #include <ctype.h>
 #include <dlfcn.h>
 #include <fcntl.h>
+#include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 #define ADRENOTOOLS_DRIVER_CUSTOM 1   // third_party/libadrenotools/include/adrenotools/priv.h
@@ -22,8 +26,14 @@ typedef void *(*open_libvulkan_fn)(int dlopen_mode, int feature_flags, const cha
                                    const char *custom_driver_name, const char *file_redirect_dir, void **user_mapping_handle);
 
 static char g_tag[96];   // the custom driver in use (file-name safe), empty for the system's
+static char g_error[240];   // why the picked driver could not be used (the system driver is the fallback)
 
 const char *vka_driver_tag(void) { return g_tag[0] ? g_tag : NULL; }
+const char *vka_driver_error(void) { return g_error[0] ? g_error : NULL; }
+static void driver_error(const char *fmt, ...) {
+    va_list ap; va_start(ap, fmt); vsnprintf(g_error, sizeof g_error, fmt, ap); va_end(ap);
+    VRED("%s", g_error);
+}
 
 // "libraryName" from a driver folder's meta.json: the one string value the loader needs (a small JSON file; no parser for one key)
 static int meta_library(const char *dir, char *out, size_t cap) {
@@ -90,31 +100,45 @@ static void *driver_open(void) {
     size_t l = strlen(drv);
     if (l > 3 && !strcmp(drv + l - 3, ".so")) {
         const char *sl = strrchr(drv, '/');
-        if (!sl || (size_t)(sl - drv) + 2 > sizeof dir || strlen(sl + 1) >= sizeof name) { VRED("DM_VK_DRIVER=%s: not a full path: the system driver is used", drv); return NULL; }
+        if (!sl || (size_t)(sl - drv) + 2 > sizeof dir || strlen(sl + 1) >= sizeof name) { driver_error("DM_VK_DRIVER=%s: not a full path: the system driver is used", drv); return NULL; }
         snprintf(dir, sizeof dir, "%.*s/", (int)(sl - drv), drv); snprintf(name, sizeof name, "%s", sl + 1);
     } else {
         snprintf(dir, sizeof dir, "%s%s", drv, drv[l - 1] == '/' ? "" : "/");
-        if (!meta_library(drv, name, sizeof name)) { VRED("DM_VK_DRIVER=%s: no meta.json with a libraryName there: the system driver is used", drv); return NULL; }
+        if (!meta_library(drv, name, sizeof name)) { driver_error("DM_VK_DRIVER=%s: no meta.json with a libraryName there: the system driver is used", drv); return NULL; }
     }
-    if (!strncmp(dir, "/sdcard/", 8) || !strncmp(dir, "/storage/", 9))   // shared storage is mounted without exec: dlopen fails there (adrenotools' own note)
-        VRED("DM_VK_DRIVER=%s is on shared storage, where libraries cannot be loaded: install the driver from the launcher (it goes into the app's private files)", drv);
+    if (!strncmp(dir, "/sdcard/", 8) || !strncmp(dir, "/storage/", 9)) {   // shared storage is mounted without exec: dlopen fails there (adrenotools' own note)
+        driver_error("DM_VK_DRIVER=%s is on shared storage, where libraries cannot be loaded: install the driver from the launcher (it goes into the app's private files)", drv);
+        return NULL;
+    }
     char hook[1024];
     const char *hd = getenv("DM_VK_HOOKDIR");
     if (hd && *hd) snprintf(hook, sizeof hook, "%s%s", hd, hd[strlen(hd) - 1] == '/' ? "" : "/");
-    else {   // the folder libnxhost.so came from: inside the APK ("…/base.apk!/lib/arm64-v8a"), where the hook libraries are beside it; the linker searches zip paths too
+    else {   // the folder libnxhost.so came from: with legacy packaging this is the extracted nativeLibraryDir
         Dl_info di; const char *sl;
-        if (!dladdr((void *)vka_driver_open, &di) || !di.dli_fname || !(sl = strrchr(di.dli_fname, '/'))) { VRED("DM_VK_DRIVER: cannot tell where libnxhost.so is: the system driver is used"); return NULL; }
+        if (!dladdr((void *)vka_driver_open, &di) || !di.dli_fname || !(sl = strrchr(di.dli_fname, '/'))) { driver_error("DM_VK_DRIVER: cannot tell where libnxhost.so is: the system driver is used"); return NULL; }
         snprintf(hook, sizeof hook, "%.*s/", (int)(sl - di.dli_fname), di.dli_fname);
     }
+    // libadrenotools loads its hooks into a private linker namespace and needs real extracted files (useLegacyPackaging=true). A path inside
+    // the APK (".../base.apk!/lib/arm64-v8a/") makes the Android 10 Vulkan loader jump into a non-executable mapping (SIGSEGV SEGV_ACCERR).
+    if (strstr(hook, "!/") || strstr(hook, ".apk!")) {
+        driver_error("hooks are inside the APK (%s), not extracted native libraries: this build needs useLegacyPackaging=true / extractNativeLibs=true; the system driver is used", hook);
+        return NULL;
+    }
+    char hp[1200]; struct stat st;
+    snprintf(hp, sizeof hp, "%slibmain_hook.so", hook);
+    if (stat(hp, &st) || !S_ISREG(st.st_mode)) { driver_error("DM_VK_DRIVER: hook library %s is missing: reinstall the APK; the system driver is used", hp); return NULL; }
+    snprintf(hp, sizeof hp, "%slibhook_impl.so", hook);
+    if (stat(hp, &st) || !S_ISREG(st.st_mode)) { driver_error("DM_VK_DRIVER: hook library %s is missing: reinstall the APK; the system driver is used", hp); return NULL; }
     if (!strncmp(name, "vulkan.ad0", 10)) ubwc_hint();   // Turnip (Mesa's Adreno driver): before the driver reads FD_DEV_FEATURES at its first device
     void *at = dlopen("libnxadreno.so", RTLD_NOW | RTLD_LOCAL);
     open_libvulkan_fn open_vk = at ? (open_libvulkan_fn)dlsym(at, "adrenotools_open_libvulkan") : NULL;
-    if (!open_vk) { VRED("DM_VK_DRIVER: libnxadreno.so not loaded (%s): the system driver is used", dlerror()); return NULL; }
+    if (!open_vk) { driver_error("DM_VK_DRIVER: libnxadreno.so not loaded (%s): the system driver is used", dlerror()); return NULL; }
     void *lib = open_vk(RTLD_NOW, ADRENOTOOLS_DRIVER_CUSTOM, NULL, hook, dir, name, NULL, NULL);
-    if (!lib) { VRED("DM_VK_DRIVER: adrenotools could not load %s%s (hooks in %s; logcat tags adrenotools / hook_impl say why): the system driver is used", dir, name, hook); return NULL; }
+    if (!lib) { driver_error("DM_VK_DRIVER: adrenotools could not load %s%s (hooks in %s; logcat tags adrenotools / hook_impl say why): the system driver is used", dir, name, hook); return NULL; }
     const char *base = dir + strlen(dir) - 1; while (base > dir && base[-1] != '/') base--;   // the folder's name, else the library's
     char b[128]; snprintf(b, sizeof b, "%.*s", (int)(dir + strlen(dir) - 1 - base), base);
     set_tag(b[0] ? b : name);
+    g_error[0] = 0;
     VLOG("custom GPU driver: %s%s (hooks in %s), pipeline cache vk_pipelines-%s" VKA_PCACHE_GEN ".bin", dir, name, hook, g_tag);
     return lib;
 }

@@ -941,6 +941,8 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
             // Android 12 (API 31/32): the app runs there, games need Android 13 (Readiness's android.sdk row fails only below 33): said plainly, in place of the rest
             boolean android12 = Build.VERSION.SDK_INT < 33 && Readiness.failed(fails, "android.sdk");
             if (android12) m.append(android12Note(custom));
+            else if (Readiness.failed(fails, "vk.api") || Readiness.failed(fails, "vk.instance"))
+                m.append(".\n\nThe game needs a Vulkan 1.3 GPU driver. Open Settings › GPU driver and install or pick a Vulkan 1.3 driver for this phone (for example Turnip), then try again.");
             else if (placed && dev.peanuts.ui.MaliDriver.arm(f)) m.append(dev.peanuts.ui.MaliDriver.advice(drv == null ? null : drv.label(), f));   // on Mali a PanVK build with placed maps, never System (#262)
             else if (placed && drv == null && !custom) m.append(".\n\nThis GPU's own driver has no placed memory maps, so nothing is drawn: the screen stays black while the game runs. "
                     + "The custom drivers the app can install are for Adreno GPUs only, so this phone cannot draw the game yet.");

@@ -116,14 +116,21 @@ __attribute__((visibility("default"))) int nxhost_vk_readiness(char *buf, int n)
     PFN_vkGetInstanceProcAddr gipa = lib ? (PFN_vkGetInstanceProcAddr)dlsym(lib, "vkGetInstanceProcAddr") : NULL;
     if (!gipa) { put(&o, "error=no Vulkan library (libvulkan.so)\n"); return 1; }
     put_str(&o, "driver.custom", vka_driver_tag() ? vka_driver_tag() : "");
+    const char *driver_err = vka_driver_error();
+    if (driver_err) put_str(&o, "driver.error", driver_err);
 #define G(f) PFN_##f f = (PFN_##f)gipa(NULL, #f);
     G(vkCreateInstance) G(vkEnumerateInstanceVersion)
 #undef G
-    uint32_t api = VK_API_VERSION_1_0; if (vkEnumerateInstanceVersion) vkEnumerateInstanceVersion(&api);
+    uint32_t loader = VK_API_VERSION_1_0; if (vkEnumerateInstanceVersion) vkEnumerateInstanceVersion(&loader);
+    put_ver(&o, "vk.loader", loader);
+    // Android 10-12 loaders report 1.0/1.1/1.2, but accept a newer instance apiVersion and forward it to the driver. A custom driver (Turnip)
+    // loaded through libadrenotools provides Vulkan 1.3 through that older loader; the system driver on Android 10 stays at 1.1 and fails vk.api.
+    uint32_t api = loader;
+    if (vka_driver_tag() && api < VK_API_VERSION_1_3) api = VK_API_VERSION_1_3;
     put_ver(&o, "vk.instance", api);
     if (!vkCreateInstance) { put(&o, "error=no vkCreateInstance\n"); return 1; }
     VkApplicationInfo ai = {VK_STRUCTURE_TYPE_APPLICATION_INFO, .pApplicationName = "nxnative readiness", .pEngineName = "nxnative",
-                            .apiVersion = api >= VK_API_VERSION_1_3 ? VK_API_VERSION_1_3 : api >= VK_API_VERSION_1_1 ? VK_API_VERSION_1_1 : VK_API_VERSION_1_0};
+                            .apiVersion = api >= VK_API_VERSION_1_4 ? VK_API_VERSION_1_4 : api >= VK_API_VERSION_1_3 ? VK_API_VERSION_1_3 : api >= VK_API_VERSION_1_1 ? VK_API_VERSION_1_1 : VK_API_VERSION_1_0};
     VkInstanceCreateInfo ici = {VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO, .pApplicationInfo = &ai};
     VkInstance inst; VkResult r = vkCreateInstance(&ici, NULL, &inst);
     if (r) { put(&o, "error=vkCreateInstance returned %d\n", r); return 1; }

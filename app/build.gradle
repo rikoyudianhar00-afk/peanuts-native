@@ -568,7 +568,10 @@ android {
         cmake { path 'src/main/cpp/CMakeLists.txt'; version '3.22.1' }
     }
     packaging {
-        jniLibs { useLegacyPackaging false }   // stored uncompressed and 16 KB-aligned in the APK, mapped in place
+        // libadrenotools needs the hook libraries (libmain_hook.so, libhook_impl.so) as extracted files in nativeLibraryDir: with the libraries loaded
+        // from inside the APK (useLegacyPackaging false), its private linker namespace makes Android 10's Vulkan loader jump into a non-executable
+        // mapping (SIGSEGV SEGV_ACCERR) during the readiness check. Legacy packaging extracts the arm64 libs at install (the ELFs keep 16 KB alignment).
+        jniLibs { useLegacyPackaging true }
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
