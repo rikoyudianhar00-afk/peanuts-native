@@ -164,7 +164,22 @@ jobs:
           set -e
           cd app
           echo "sdk.dir=$ANDROID_SDK_ROOT" > local.properties
-          ./gradlew --no-daemon -PnxApp=peanuts -PnxLabel="Peanuts Native Poco F1" -PnxPackStage="$RUNNER_TEMP/stagework/stage" -PnxVersion=0.2.3-pocof1.3 -PnxVersionCode=20304 apk
+          set +e
+          ./gradlew --no-daemon -PnxApp=peanuts -PnxLabel="Peanuts Native Poco F1" -PnxPackStage="$RUNNER_TEMP/stagework/stage" -PnxVersion=0.2.3-pocof1.3 -PnxVersionCode=20304 apk > /tmp/gradle.log 2>&1
+          code=$?
+          set -e
+          tail -n 80 /tmp/gradle.log
+          if [ "$code" != 0 ]; then
+            cd ..
+            tail -n 400 /tmp/gradle.log > build-error.log || true
+            git config user.name "poco-f1-log"
+            git config user.email "poco-f1@users.noreply.github.com"
+            git checkout -B poco-f1-buildlog
+            git add -f build-error.log
+            git commit -m "Gradle build error log [poco-f1-applied]" || true
+            git push -f origin HEAD:refs/heads/poco-f1-buildlog || true
+            exit "$code"
+          fi
           ls -la out/
       - name: Check APK (minSdk, label, arm64)
         run: |
