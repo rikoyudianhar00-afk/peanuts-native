@@ -2,16 +2,19 @@
 <resources>
     <!-- Peanuts: upstream's Theme.Peanuts (main/res/values/themes.xml) item for item, plus Classic's theme colours, so the pn_* colour lists
          of the themes resolve where no theme was put on yet (the window Android draws before the app runs). tests/test_themes.py
-         checks that the other items stay upstream's: re-copy them when upstream changes its theme -->
+         checks that the other items stay upstream's: re-copy them when upstream changes its theme.
+         Poco F1 fork (Android 10 / API 29): framework attributes that PhoneWindow may load as drawables never point at the res/color/pn_*
+         state lists. colorBackground and colorPrimaryDark use the plain colour pn_classic_* (day/night), windowBackground is the shape
+         drawable pn_window_bg, and the other framework colours reference ?attr/pn* directly (resolved by the theme). -->
     <style name="Theme.Peanuts" parent="android:Theme.Material.Light.NoActionBar">
-        <item name="android:colorPrimary">@color/pn_primary</item>
-        <item name="android:colorPrimaryDark">@color/pn_bg</item>
-        <item name="android:colorAccent">@color/pn_accent</item>
-        <item name="android:colorControlActivated">@color/pn_accent</item>
-        <item name="android:colorBackground">@color/pn_bg</item>
+        <item name="android:colorPrimary">?attr/pnPrimary</item>
+        <item name="android:colorPrimaryDark">@color/pn_classic_bg</item>
+        <item name="android:colorAccent">?attr/pnAccent</item>
+        <item name="android:colorControlActivated">?attr/pnAccent</item>
+        <item name="android:colorBackground">@color/pn_classic_bg</item>
         <item name="android:windowBackground">@drawable/pn_window_bg</item>
-        <item name="android:textColorPrimary">@color/pn_text</item>
-        <item name="android:textColorSecondary">@color/pn_text_2</item>
+        <item name="android:textColorPrimary">?attr/pnText</item>
+        <item name="android:textColorSecondary">?attr/pnText2</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowLightStatusBar">true</item>

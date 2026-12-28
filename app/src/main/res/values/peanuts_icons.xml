@@ -6,18 +6,19 @@
     <attr name="pnIconKernel" format="color" />
 
     <!-- A row's tile, a page's button: the text colour, the kernel in the accent (yellow in the dark theme, deep gold on cream) -->
+    <!-- Poco F1 fork (API 29): the colours are theme attributes, not res/color/pn_* state lists, so drawable inflation never loads one -->
     <style name="PeanutsIcon">
-        <item name="pnIconInk">@color/pn_text</item>
-        <item name="pnIconKernel">@color/pn_accent</item>
+        <item name="pnIconInk">?attr/pnText</item>
+        <item name="pnIconKernel">?attr/pnAccent</item>
     </style>
     <!-- A sidebar or drawer entry that is not selected: the quieter text colour -->
     <style name="PeanutsIconQuiet" parent="PeanutsIcon">
-        <item name="pnIconInk">@color/pn_text_2</item>
+        <item name="pnIconInk">?attr/pnText2</item>
     </style>
     <!-- The selected entry, on banana yellow: shell and kernel in the brown of text on yellow -->
     <style name="PeanutsIconOnPrimary">
-        <item name="pnIconInk">@color/pn_on_primary</item>
-        <item name="pnIconKernel">@color/pn_on_primary</item>
+        <item name="pnIconInk">?attr/pnOnPrimary</item>
+        <item name="pnIconKernel">?attr/pnOnPrimary</item>
     </style>
 
     <!-- The drawer of the sections on a phone (dev.peanuts.ui.SettingsPage): it slides in a little from the left and fades in (Motion.ENTER), out with a fade -->

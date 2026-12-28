@@ -1,13 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- Poco F1 fork (API 29): colorBackground is a plain colour; the other colours read ?attr/pn* from the theme -->
     <style name="Theme.Peanuts.Dialog" parent="android:Theme.Material.Dialog.Alert">
-        <item name="android:colorAccent">@color/pn_accent</item>
-        <item name="android:colorControlActivated">@color/pn_accent</item>
-        <item name="android:colorBackground">@color/pn_card</item>
-        <item name="android:textColor">@color/pn_text</item>
-        <item name="android:textColorPrimary">@color/pn_text</item>
-        <item name="android:textColorSecondary">@color/pn_text_2</item>
-        <item name="android:textColorAlertDialogListItem">@color/pn_text</item>
+        <item name="android:colorAccent">?attr/pnAccent</item>
+        <item name="android:colorControlActivated">?attr/pnAccent</item>
+        <item name="android:colorBackground">@color/pn_classic_card</item>
+        <item name="android:textColor">?attr/pnText</item>
+        <item name="android:textColorPrimary">?attr/pnText</item>
+        <item name="android:textColorSecondary">?attr/pnText2</item>
+        <item name="android:textColorAlertDialogListItem">?attr/pnText</item>
         <item name="android:windowBackground">@drawable/pn_dialog_bg</item>
         <item name="android:buttonBarButtonStyle">@style/Peanuts.DialogButton</item>
     </style>

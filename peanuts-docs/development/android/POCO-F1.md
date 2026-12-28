@@ -7,9 +7,9 @@ arm64, RAM 6-8 GB) dan apa yang belum bisa diverifikasi tanpa HP fisik.
 
 - Diverifikasi di lingkungan build: APK arm64-v8a ter-build dan tertandatangani debug key; `minSdkVersion 29`; label
   "Peanuts Native Poco F1"; berisi launcher, `libnxhost.so` (generic host), packer on-device, dan `libpeanuts_pack.so`.
-- Rilis `0.2.3-pocof1` (tag `v-poco-f1`) dilaporkan **force close saat dibuka di Poco F1 Android 10 stok** dengan
-  `Resources$NotFoundException` untuk `color/pn_bg` sebagai `windowBackground`. Perbaikannya ada di `0.2.3-pocof1.1`
-  (tag `v-poco-f1.1`). Lihat bagian "Perbaikan 0.2.3-pocof1.1" di bawah.
+- Rilis `0.2.3-pocof1` (tag `v-poco-f1`) dan `0.2.3-pocof1.1` (tag `v-poco-f1.1`) dilaporkan **force close saat dibuka di
+  Poco F1 Android 10 stok** dengan `Resources$NotFoundException` untuk `color/pn_bg`. Perbaikan tuntasnya ada di
+  `0.2.3-pocof1.2` (tag `v-poco-f1.2`). Lihat bagian "Perbaikan 0.2.3-pocof1.2" di bawah.
 - **Tidak diverifikasi**: menjalankan APK di Android 10 (API 29) sungguhan; membuka launcher, library, settings, importer,
   save; men-build game di perangkat; menjalankan game di Adreno 630 dengan driver sistem maupun Turnip; performa dan suhu.
   Lingkungan build tidak punya emulator, HP, dump game, keys, atau firmware.
@@ -45,6 +45,48 @@ API 29. `Theme.Peanuts.Dialog` sudah memakai drawable (`@drawable/pn_dialog_bg`,
 **Belum terverifikasi:** perilaku di HP Poco F1 fisik (crash berikutnya setelah window background lolos, pemilihan tema di
 Android 10, dialog, dsb.). Lingkungan build hanya memverifikasi kompilasi resource dan isi APK.
 
+**Laporan setelah 0.2.3-pocof1.1:** APK `0.2.3-pocof1.1` masih force close di HP yang sama, tetapi baris
+`PhoneWindow.generateLayout` berubah (2594, sebelumnya 2566), dan file yang gagal tetap `res/color-night-v8/pn_bg.xml`
+(`StateListDrawable.inflateChildElements`). Artinya `windowBackground` yang baru sudah lolos, tetapi `PhoneWindow` (khususnya build
+MIUI) masih memuat `color/pn_bg` sebagai drawable dari atribut tema lain. Tersangka utamanya `android:colorBackground` dan
+`android:colorPrimaryDark` yang masih memakai `@color/pn_bg`, ditambah `@color/pn_*` di drawable dialog dan style.
+
+## Perbaikan 0.2.3-pocof1.2: semua warna tema aman di API 29
+
+**Akar masalah:** di Android 10 (API 29), `res/color/pn_*.xml` adalah color state list berisi `<item android:color="?attr/pn*"/>`.
+Selain gagal saat di-inflate sebagai `StateListDrawable`, `ResourcesImpl` versi API 29 memuat color selector lewat
+`loadColorStateList(..., theme = null)`; referensi `?attr` tanpa tema gagal lalu jatuh ke `StateListDrawable`. Akibatnya **setiap**
+tempat framework memanggil `getDrawable()`/membaca warna tanpa tema ke `@color/pn_*` bisa crash: `windowBackground`,
+`colorBackground`, `colorPrimaryDark`, `windowBackground` dialog, dan drawable yang `solid`/`stroke`-nya `@color/pn_*`.
+
+**Perubahan:**
+
+- `res/values/peanuts_theme.xml` dan `res/values-night/peanuts_theme.xml`: `android:colorBackground` dan
+  `android:colorPrimaryDark` diganti dari `@color/pn_bg` ke warna polos `@color/pn_classic_bg` (punya varian day & night);
+  `android:colorPrimary`, `colorAccent`, `colorControlActivated`, `textColorPrimary`, `textColorSecondary` memakai
+  `?attr/pn*`; `android:windowBackground` tetap `@drawable/pn_window_bg`.
+- `res/values/themes.xml` dan `res/values-night/themes.xml` (`Theme.Peanuts.Dialog`): `android:colorBackground` →
+  `@color/pn_classic_card`; `colorAccent`, `colorControlActivated`, `textColor*` → `?attr/pn*`; `windowBackground` tetap
+  `@drawable/pn_dialog_bg`.
+- `res/values/peanuts_icons.xml` dan `res/values/peanuts_parts.xml`: semua `@color/pn_*` di style (ikon, switch, checkbox,
+  radio, edit text, dialog) diganti `?attr/pn*`.
+- Drawable: `pn_dialog_bg.xml` (`?attr/pnCard`, `?attr/pnCardStroke`), `pn_parts_dialog.xml` (`?attr/pnCard`), dan
+  `pn_parts_check.xml`, `pn_parts_radio.xml`, `pn_parts_seek.xml`, `pn_parts_field.xml` (`?attr/pnTint`). `pn_window_bg.xml` sudah
+  `?attr/pnBg`. Efek visual kecil: kontrol Frost/Glass dan panel dialog tidak lagi memakai alpha 0.72/0.86 karena alpha itu dulu
+  lewat selector; warna dasar tetap ikut tema.
+- `res/color/pn_parts_sheet.xml` dan `res/color/pn_parts_frost.xml` dihapus (tidak dipakai lagi).
+- `res/color/pn_*.xml` yang tersisa **tidak diubah**: tetap selector `?attr/pn*` dan hanya dipakai Java lewat
+  `Context.getColor(id)` → `Resources.getColorStateList(id, theme)` (`ColorStateList.createFromXml` di API 29 menerima
+  `Resources.Theme`), jadi ganti tema runtime (Classic, Black, Aurora, Paper, Lens, dst.) tetap berjalan. Tidak ada resource di
+  `res/` di luar folder `color/`/`color-night/` yang masih merujuk `@color/pn_*` (kecuali `@color/pn_classic_*` yang berupa warna polos).
+- `tests/test_themes.py`: kelas baru `Api29FrameworkResources` memeriksa (a) tidak ada tema/style/drawable yang merujuk
+  `@color/pn_*` selain `pn_classic_*`, (b) `colorBackground`/`colorPrimaryDark` tema dan dialog berupa warna polos,
+  `windowBackground` berupa drawable, (c) drawable dialog/kontrol memakai `?attr/pn*`, dan (d) `pn_parts_sheet`/`pn_parts_frost`
+  sudah tidak ada.
+
+**Belum terverifikasi:** menjalankan `0.2.3-pocof1.2` di HP Poco F1 fisik (start, ganti tema, dialog, kontrol Frost/Glass).
+Lingkungan build hanya memverifikasi kompilasi resource, unit test tema, dan isi APK.
+
 ## Yang diubah (ringkas)
 
 1. `app/build.gradle`
@@ -77,6 +119,8 @@ Android 10, dialog, dsb.). Lingkungan build hanya memverifikasi kompilasi resour
 7. `PackService.java`: `setForegroundServiceBehavior` (API 30) dijaga dengan `SDK_INT >= 30`.
 8. `res/drawable/pn_window_bg.xml`, `values/peanuts_theme.xml`, `values-night/peanuts_theme.xml`: perbaikan crash
    `windowBackground` di API 29 (lihat bagian "Perbaikan 0.2.3-pocof1.1").
+9. Semua `@color/pn_*` di tema, style, dan drawable diganti `?attr/pn*` atau warna polos `@color/pn_classic_*` (lihat bagian
+   "Perbaikan 0.2.3-pocof1.2").
 
 ## Yang berisiko / belum terverifikasi di Android 10
 

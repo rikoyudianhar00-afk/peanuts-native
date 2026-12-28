@@ -102,6 +102,51 @@ class ThemeColours(unittest.TestCase):
                 self.assertTrue((RES / 'drawable' / ('pn_icon_%s.xml' % k)).is_file(), k)
 
 
+class Api29FrameworkResources(unittest.TestCase):
+    """Android 10 (API 29): framework getDrawable() cannot inflate res/color/pn_*.xml (StateListDrawable rejects <item android:color>), and
+    PhoneWindow loads theme colours such as colorBackground as drawables. The pn_* colour lists stay for Context.getColor(id) with a theme;
+    no theme, style or drawable may point at one (they use ?attr/pn* or the plain @color/pn_classic_* colours)"""
+
+    def stripped(self, path):
+        return re.sub(r'<!--.*?-->', '', path.read_text(encoding='utf-8'), flags=re.S)
+
+    def test_no_theme_style_or_drawable_references_a_pn_colour_list(self):
+        bad = []
+        for f in sorted(RES.rglob('*.xml')):
+            if f.parent.name in ('color', 'color-night'):
+                continue
+            for m in re.finditer(r'@color/(pn_[a-z0-9_]+)', self.stripped(f)):
+                if not m.group(1).startswith('pn_classic_'):
+                    bad.append('%s: %s' % (f.relative_to(RES), m.group(0)))
+        self.assertEqual(bad, [])
+
+    def test_theme_backgrounds_are_safe_on_api29(self):
+        for q in ('values', 'values-night'):
+            mine = dict(re.findall(r'<item name="([^"]+)">([^<]+)</item>', self.stripped(RES / q / 'peanuts_theme.xml')))
+            self.assertEqual(mine['android:windowBackground'], '@drawable/pn_window_bg', q)
+            for attr in ('android:colorBackground', 'android:colorPrimaryDark'):
+                self.assertRegex(mine[attr], r'^(@color/pn_classic_[a-z0-9_]+|#[0-9A-Fa-f]{6,8})$', '%s: %s' % (q, attr))
+            self.assertRegex(mine['android:textColorPrimary'], r'^\?attr/pnText$', q)
+            self.assertRegex(mine['android:textColorSecondary'], r'^\?attr/pnText2$', q)
+        bg = self.stripped(RES / 'drawable/pn_window_bg.xml')
+        self.assertIn('<solid android:color="?attr/pnBg" />', bg)
+
+    def test_dialog_backgrounds_and_styles_are_safe_on_api29(self):
+        for q in ('values', 'values-night'):
+            mine = dict(re.findall(r'<item name="([^"]+)">([^<]+)</item>', self.stripped(RES / q / 'themes.xml')))
+            self.assertEqual(mine['android:windowBackground'], '@drawable/pn_dialog_bg', q)
+            self.assertRegex(mine['android:colorBackground'], r'^(@color/pn_classic_[a-z0-9_]+|#[0-9A-Fa-f]{6,8})$', q)
+            for attr in ('android:colorAccent', 'android:textColor', 'android:textColorPrimary', 'android:textColorSecondary'):
+                self.assertRegex(mine[attr], r'^\?attr/pn[A-Za-z0-9]+$', '%s: %s' % (q, attr))
+        for name in ('pn_dialog_bg.xml', 'pn_parts_dialog.xml'):
+            text = self.stripped(RES / 'drawable' / name)
+            self.assertRegex(text, r'<solid android:color="\?attr/pn[A-Za-z0-9]+" />', name)
+        for name in ('pn_parts_check.xml', 'pn_parts_radio.xml', 'pn_parts_seek.xml', 'pn_parts_field.xml'):
+            self.assertIn('?attr/pn', self.stripped(RES / 'drawable' / name), name)
+        for name in ('pn_parts_sheet.xml', 'pn_parts_frost.xml'):
+            self.assertFalse((RES / 'color' / name).exists(), name)   # replaced by ?attr/pnCard and ?attr/pnTint in the drawables
+
+
 class Readable(unittest.TestCase):
     """Text 4.5 : 1 on the ground and on cards, the button's text on the button, the focus 3 : 1, the ready and danger marks 3 : 1"""
 

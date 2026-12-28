@@ -34,7 +34,7 @@ mengikuti upstream. Branch kerja: `poco-f1`.
 | Shader dump | **Mati di rilis.** Toggle debug baru "Shader dump (debug)" di Game settings › Advanced menulis shader yang hilang ke `files/shader_dump` (`DM_NVN_SHDUMP`). | `GameSettings.java`, `Prefs.java`, `GameActivity.java` |
 | Judul aplikasi | Nama tampilan menjadi **"Peanuts Native Poco F1"** (label launcher `app_name`). | `app/build.gradle` |
 | Driver GPU | Tidak ada driver yang dibundel ke APK. Halaman **Settings › GPU driver › Download…** dari upstream tetap tersedia untuk mengunduh Turnip/Adreno dari rilis GitHub; default tetap **driver sistem** (fallback) sampai Anda memilih driver terpasang. | `DriverFetch.java`, `GpuDriver.java` |
-| Perbaikan crash start Android 10 | `android:windowBackground` tidak lagi memakai `@color/pn_bg` (yang di API 29 di-inflate sebagai `StateListDrawable` dan gagal). Sekarang memakai drawable shape `@drawable/pn_window_bg` dengan `<solid android:color="?attr/pnBg"/>`. Dibuat untuk bug: aplikasi force close saat dibuka di Poco F1 Android 10. | `res/drawable/pn_window_bg.xml` (baru), `res/values/peanuts_theme.xml`, `res/values-night/peanuts_theme.xml` |
+| Perbaikan crash start Android 10 | Di API 29, framework meng-inflate `@color/pn_*` (color state list berisi `?attr/...`) sebagai `StateListDrawable` lalu gagal. `windowBackground` kini memakai shape `@drawable/pn_window_bg`; `colorBackground` dan `colorPrimaryDark` memakai warna polos `@color/pn_classic_bg` / `@color/pn_classic_card`; semua warna di tema, style, ikon, dan drawable memakai `?attr/pn*` (bukan `@color/pn_*`). `res/color/pn_*.xml` tetap ada hanya untuk `getColor` di Java, jadi ganti tema tetap jalan. Dibuat untuk bug: aplikasi force close saat dibuka di Poco F1 Android 10. | `res/drawable/pn_window_bg.xml`, `pn_dialog_bg.xml`, `pn_parts_dialog.xml`, `pn_parts_check/radio/seek/field.xml`, `res/values*/peanuts_theme.xml`, `themes.xml`, `peanuts_icons.xml`, `peanuts_parts.xml`, hapus `res/color/pn_parts_sheet.xml` & `pn_parts_frost.xml` |
 
 ## Syarat di Poco F1
 
@@ -48,7 +48,7 @@ mengikuti upstream. Branch kerja: `poco-f1`.
 
 ## Cara pasang
 
-1. Unduh APK terbaru dari halaman Releases repo fork ini (tag `v-poco-f1.1`, file `peanuts-native-poco-f1-0.2.3-pocof1.1-arm64.apk`) dan pasang (izinkan "Install unknown apps"). Rilis `v-poco-f1` (0.2.3-pocof1) lama **force close saat dibuka di Android 10**; jangan dipakai.
+1. Unduh APK terbaru dari halaman Releases repo fork ini (tag `v-poco-f1.2`, file `peanuts-native-poco-f1-0.2.3-pocof1.2-arm64.apk`) dan pasang (izinkan "Install unknown apps"). Rilis `v-poco-f1` (0.2.3-pocof1) dan `v-poco-f1.1` (0.2.3-pocof1.1) **force close saat dibuka di Android 10**; jangan dipakai.
 2. Saat pertama dibuka, izinkan akses file ("Allow all files access" di Android 11+, atau izin Storage di Android 10).
 3. Tambahkan **Keys** (`prod.keys`), pilih **Game folder**, dan tambahkan **Firmware**.
 4. Tambahkan game dari dump Anda, lalu **Build** (persiapan di perangkat). Build game bisa lama di SD845; jangan tutup aplikasi.
@@ -59,9 +59,10 @@ mengikuti upstream. Branch kerja: `poco-f1`.
 ## Catatan dan batasan yang diketahui
 
 - Aplikasi (launcher, library, settings, importer, save) dirancang tetap berjalan di Android 10 lewat lapisan `Api29`. Rilis
-  0.2.3-pocof1.1 memperbaiki force close saat start di Android 10 (window background); perbaikan ini **belum diuji di HP fisik**,
-  karena itu tetap uji di perangkat Anda. Lihat `peanuts-docs/development/android/POCO-F1.md` untuk catatan teknis dan bagian yang
-  belum terverifikasi.
+  0.2.3-pocof1.2 memperbaiki force close saat start di Android 10: `windowBackground`, `colorBackground`, `colorPrimaryDark`, dan
+  semua drawable/style tidak lagi memakai `@color/pn_*` (selector berisi atribut tema) yang gagal di-inflate framework di API 29.
+  Perbaikan ini **belum diuji di HP fisik**, karena itu tetap uji di perangkat Anda. Lihat
+  `peanuts-docs/development/android/POCO-F1.md` untuk catatan teknis dan bagian yang belum terverifikasi.
 - Game membutuhkan Vulkan 1.3, timeline semaphore, dynamic rendering, dan placed memory maps. Bila driver (sistem atau Turnip) tidak
   menyediakannya, readiness check akan menampilkan "Not ready for this game"; Anda tetap bisa mencoba dengan tombol "Try anyway".
 - Frame generation (LSFG/ZeroFG), upscaler DLSS/FSR, dan fitur dual-screen (AYN Thor) tidak dioptimalkan untuk Poco F1; di layar
