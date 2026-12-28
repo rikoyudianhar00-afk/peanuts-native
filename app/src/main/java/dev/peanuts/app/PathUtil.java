@@ -62,7 +62,7 @@ final class PathUtil {
         Context c = app;
         StorageManager sm = c == null ? null : c.getSystemService(StorageManager.class);
         if (sm != null) for (StorageVolume v : sm.getStorageVolumes()) {
-            File dir = v.getDirectory();   // null while it is not mounted
+            File dir = dev.peanuts.app.Api29.storageDirectory(v);   // API 30; null on API 29 or while it is not mounted
             if (dir != null && volume.equalsIgnoreCase(v.getUuid())) return dir.getPath();
         }
         return null;

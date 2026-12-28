@@ -2,7 +2,6 @@ package dev.peanuts.app;
 
 import android.app.Activity;
 import android.app.ActivityManager;
-import android.app.ApplicationExitInfo;
 import android.app.usage.UsageStatsManager;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
@@ -278,7 +277,7 @@ public final class ReadinessActivity extends Activity {
         if (x.fix == null) return null;
         switch (x.fix) {
             case "driver": return v -> { setResult(FIX_DRIVER); leave(); };
-            case "access": return v -> settings(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION);
+            case "access": return v -> Api29.openAllFiles(this);   // Android 11+ All files access page; Android 10 asks for the storage permission
             case "app": return v -> settings(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
             default: return null;   // memory: nothing on the phone changes it
         }
@@ -345,7 +344,7 @@ public final class ReadinessActivity extends Activity {
 
     /** The report's first lines: the build, the phone, Android, and the game when there is one */
     static String header(Context c, String game) {
-        return "nxnative readiness report: " + Prefs.buildTag(c) + "\nSigner: " + Prefs.signerId(c) + " (SHA-256 of the signing certificate, first 16 hex digits)\nPhone: " + Build.MANUFACTURER + " " + Build.MODEL + " (" + Build.SOC_MANUFACTURER + " " + Build.SOC_MODEL + "), Android "
+        return "nxnative readiness report: " + Prefs.buildTag(c) + "\nSigner: " + Prefs.signerId(c) + " (SHA-256 of the signing certificate, first 16 hex digits)\nPhone: " + Build.MANUFACTURER + " " + Build.MODEL + " (" + Api29.soc() + "), Android "
                 + Build.VERSION.RELEASE + " (SDK " + Build.VERSION.SDK_INT + "), " + Build.SUPPORTED_ABIS[0] + (game == null ? "" : "\nGame: " + game);
     }
 
@@ -412,23 +411,24 @@ public final class ReadinessActivity extends Activity {
         else if (us != null && us.getAppStandbyBucket() == UsageStatsManager.STANDBY_BUCKET_RESTRICTED)
             l.add(new Readiness.Check("Battery", Readiness.Status.WARNING, "The app is in Android's restricted standby group: it may be stopped in the background.", "app"));
         else l.add(new Readiness.Check("Battery", Readiness.Status.PASS, "No restriction.", null));
-        // The game's process (:game) as Android remembers its ends: the newest, and kills for memory in the last 7 days
-        try {
-            List<ApplicationExitInfo> exits = am.getHistoricalProcessExitReasons(c.getPackageName(), 0, 0);
-            ApplicationExitInfo lastGame = null; int kills = 0; long lastKill = 0, since = System.currentTimeMillis() - KILL_WINDOW_MS;
-            for (ApplicationExitInfo e : exits) {
-                if (e.getProcessName() == null || !e.getProcessName().endsWith(":game")) continue;
-                if (lastGame == null || e.getTimestamp() > lastGame.getTimestamp()) lastGame = e;
-                if (e.getTimestamp() >= since && memoryKill(e)) { kills++; lastKill = Math.max(lastKill, e.getTimestamp()); }
+        // The game's process (:game) as Android remembers its ends: the newest, and kills for memory in the last 7 days.
+        // ApplicationExitInfo and getHistoricalProcessExitReasons are API 30: on Android 10 this row is left out.
+        if (Build.VERSION.SDK_INT >= 30) try {
+            List<ExitInfo> exits = ExitInfo.history(c, c.getPackageName(), 0, 0);
+            ExitInfo lastGame = null; int kills = 0; long lastKill = 0, since = System.currentTimeMillis() - KILL_WINDOW_MS;
+            for (ExitInfo e : exits) {
+                if (e.processName == null || !e.processName.endsWith(":game")) continue;
+                if (lastGame == null || e.timestamp > lastGame.timestamp) lastGame = e;
+                if (e.timestamp >= since && memoryKill(e)) { kills++; lastKill = Math.max(lastKill, e.timestamp); }
             }
             if (lastGame == null) l.add(new Readiness.Check("Last game exit", Readiness.Status.INFO, "No game has run yet.", null));
             else {
-                CharSequence when = DateUtils.getRelativeTimeSpanString(lastGame.getTimestamp(), System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS);
-                int why = lastGame.getReason();
-                boolean normal = why == ApplicationExitInfo.REASON_EXIT_SELF || why == ApplicationExitInfo.REASON_USER_REQUESTED || why == ApplicationExitInfo.REASON_USER_STOPPED;
-                String what = memoryKill(lastGame) ? "stopped by Android for memory" : why == ApplicationExitInfo.REASON_CRASH || why == ApplicationExitInfo.REASON_CRASH_NATIVE ? "crashed"
-                        : why == ApplicationExitInfo.REASON_ANR ? "stopped responding" : normal ? "ended normally" : "ended (" + exitName(why) + ")";
-                String desc = lastGame.getDescription();
+                CharSequence when = DateUtils.getRelativeTimeSpanString(lastGame.timestamp, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS);
+                int why = lastGame.reason;
+                boolean normal = why == ExitNotice.EXIT_SELF || why == ExitNotice.USER_REQUESTED || why == ExitNotice.USER_STOPPED;
+                String what = memoryKill(lastGame) ? "stopped by Android for memory" : why == ExitNotice.CRASH || why == ExitNotice.CRASH_NATIVE ? "crashed"
+                        : why == ExitNotice.ANR ? "stopped responding" : normal ? "ended normally" : "ended (" + exitName(why) + ")";
+                String desc = lastGame.description;
                 l.add(new Readiness.Check("Last game exit", normal ? Readiness.Status.PASS : Readiness.Status.WARNING, "The last game " + what + ", " + when + (desc != null && !desc.isEmpty() && !normal ? " (" + desc + ")" : "")
                         + (normal ? "." : ". Settings › Help › Share log sends its log."), null));
             }
@@ -448,20 +448,20 @@ public final class ReadinessActivity extends Activity {
     }
 
     /** An end for memory: Android's low-memory reason, or a kill whose description names the low-memory killer (phones without the reason report a signal) */
-    private static boolean memoryKill(ApplicationExitInfo e) {
-        if (e.getReason() == ApplicationExitInfo.REASON_LOW_MEMORY) return true;
-        String d = e.getDescription();
+    private static boolean memoryKill(ExitInfo e) {
+        if (e.reason == ExitNotice.LOW_MEMORY) return true;
+        String d = e.description;
         return d != null && (d.contains("lmk") || d.toLowerCase(Locale.ROOT).contains("low memory"));
     }
 
     private static String exitName(int reason) {
         switch (reason) {
-            case ApplicationExitInfo.REASON_SIGNALED: return "a signal";
-            case ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE: return "too many resources";
-            case ApplicationExitInfo.REASON_FREEZER: return "frozen in the background";
-            case ApplicationExitInfo.REASON_PERMISSION_CHANGE: return "a permission change";
-            case ApplicationExitInfo.REASON_DEPENDENCY_DIED: return "a dependency ended";
-            case ApplicationExitInfo.REASON_INITIALIZATION_FAILURE: return "start failed";
+            case ExitNotice.SIGNALED: return "a signal";
+            case ExitNotice.EXCESSIVE_RESOURCE_USAGE: return "too many resources";
+            case ExitNotice.FREEZER: return "frozen in the background";
+            case ExitNotice.PERMISSION_CHANGE: return "a permission change";
+            case ExitNotice.DEPENDENCY_DIED: return "a dependency ended";
+            case ExitNotice.INITIALIZATION_FAILURE: return "start failed";
             default: return "reason " + reason;
         }
     }

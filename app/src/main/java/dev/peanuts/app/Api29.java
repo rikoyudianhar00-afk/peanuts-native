@@ -65,9 +65,37 @@ public final class Api29 {
         if (d != null) d.getRealMetrics(dm);
         return new Rect(0, 0, dm.widthPixels, dm.heightPixels);
     }
+    /** The display's largest window bounds: getMaximumWindowMetrics() on API 30+, the real display size on API 29 */
+    public static Rect maxWindowBounds(WindowManager wm) {
+        if (wm == null) return new Rect();
+        if (Build.VERSION.SDK_INT >= 30) return Api30.maxWindowBounds(wm);
+        Display d = wm.getDefaultDisplay();
+        android.util.DisplayMetrics dm = new android.util.DisplayMetrics();
+        if (d != null) d.getRealMetrics(dm);
+        return new Rect(0, 0, dm.widthPixels, dm.heightPixels);
+    }
     public static boolean minimalPostProcessing(Display d) {
         if (d == null || Build.VERSION.SDK_INT < 30) return false;
         return Api30.minimalPostProcessing(d);
+    }
+    /** Show the window under the display cutout on API 30+, on API 29 short edges (the value API 29 knows) */
+    public static void cutoutAlways(Window w) {
+        if (w == null) return;
+        WindowManager.LayoutParams a = w.getAttributes();
+        a.layoutInDisplayCutoutMode = Build.VERSION.SDK_INT >= 30
+                ? WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                : WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+        w.setAttributes(a);
+    }
+    /** View.requestUnbufferedDispatch(InputDevice.SOURCE_CLASS_JOYSTICK): API 30; nothing on API 29 */
+    public static void unbufferedJoy(View v) {
+        if (v == null || Build.VERSION.SDK_INT < 30) return;
+        Api30.unbufferedJoy(v);
+    }
+    /** The phone's maker and model from Build.SOC_MANUFACTURER/SOC_MODEL (API 31); Build.HARDWARE on API 29 */
+    public static String soc() {
+        if (Build.VERSION.SDK_INT >= 31) return Api31.soc();
+        return Build.HARDWARE == null ? "" : Build.HARDWARE;
     }
 
     // ---- windows and insets ----
@@ -109,6 +137,44 @@ public final class Api29 {
         if (Build.VERSION.SDK_INT >= 31) return Api31.vibrator(d);
         return d.getVibrator();
     }
+    /** InputDevice.getSensorManager() (API 31); null on API 29 (a controller's sensors are not exposed there) */
+    public static android.hardware.SensorManager sensorManager(InputDevice d) {
+        if (d == null || Build.VERSION.SDK_INT < 31) return null;
+        return Api31.sensorManager(d);
+    }
+    /** InputDevice.getBatteryState() capacity (API 31); NaN on API 29 or when the device has none */
+    public static float deviceBatteryCapacity(InputDevice d) {
+        if (d == null || Build.VERSION.SDK_INT < 31) return Float.NaN;
+        return Api31.batteryCapacity(d);
+    }
+    /** ActivityManager.isLowMemoryKillReportSupported() (API 30); false on API 29 */
+    public static boolean lowMemoryKillSupported(android.app.ActivityManager am) {
+        return am != null && Build.VERSION.SDK_INT >= 30 && Api30.lowMemoryKillSupported(am);
+    }
+    /** PowerManager.getThermalHeadroom(int) (API 30); NaN on API 29 (no thermal headroom there) */
+    public static float thermalHeadroom(android.os.PowerManager pm, int seconds) {
+        if (pm == null || Build.VERSION.SDK_INT < 30) return Float.NaN;
+        return Api30.thermalHeadroom(pm, seconds);
+    }
+    /** StorageVolume.getDirectory() (API 30); null on API 29 */
+    public static java.io.File storageDirectory(android.os.storage.StorageVolume v) {
+        if (v == null || Build.VERSION.SDK_INT < 30) return null;
+        return Api30.storageDirectory(v);
+    }
+    /** AlarmManager.canScheduleExactAlarms() (API 31); false on API 29 (exact alarms are always allowed there, callers fall back to inexact) */
+    public static boolean canScheduleExactAlarms(android.app.AlarmManager am) {
+        if (am == null || Build.VERSION.SDK_INT < 31) return false;
+        return Api31.canScheduleExactAlarms(am);
+    }
+    /** AudioManager.addOnModeChangedListener (API 31); returns the listener handle, or null on API 29 */
+    public static Object addAudioModeListener(android.media.AudioManager am, java.util.concurrent.Executor ex, java.util.function.IntConsumer on) {
+        if (am == null || Build.VERSION.SDK_INT < 31) return null;
+        return Api31.addAudioModeListener(am, ex, on);
+    }
+    /** Removes the listener added by addAudioModeListener; nothing on API 29 */
+    public static void removeAudioModeListener(android.media.AudioManager am, Object h) {
+        if (am != null && h != null && Build.VERSION.SDK_INT >= 31) Api31.removeAudioModeListener(am, h);
+    }
 
     // ---- storage access ----
     /** All files access on Android 11+; on Android 10 the legacy storage permission (WRITE_EXTERNAL_STORAGE, requestLegacyExternalStorage) */
@@ -131,6 +197,11 @@ public final class Api29 {
     private static final class Api30 {
         static Display display(Context c) { return c.getDisplay(); }
         static Rect windowBounds(WindowManager wm) { return wm.getCurrentWindowMetrics().getBounds(); }
+        static Rect maxWindowBounds(WindowManager wm) { return wm.getMaximumWindowMetrics().getBounds(); }
+        static void unbufferedJoy(View v) { v.requestUnbufferedDispatch(InputDevice.SOURCE_CLASS_JOYSTICK); }
+        static boolean lowMemoryKillSupported(android.app.ActivityManager am) { return am.isLowMemoryKillReportSupported(); }
+        static float thermalHeadroom(android.os.PowerManager pm, int seconds) { return pm.getThermalHeadroom(seconds); }
+        static java.io.File storageDirectory(android.os.storage.StorageVolume v) { return v.getDirectory(); }
         static boolean minimalPostProcessing(Display d) { return d.isMinimalPostProcessingSupported(); }
         static void edgeToEdge(Window w) { w.setDecorFitsSystemWindows(false); }
         static Insets insets(WindowInsets in, int mask) {
@@ -167,6 +238,26 @@ public final class Api29 {
         static Vibrator vibrator(InputDevice d) {
             android.os.VibratorManager m = d.getVibratorManager();
             return m == null ? null : m.getDefaultVibrator();
+        }
+        static String soc() {
+            if (Build.VERSION.SDK_INT < 31) return "";
+            String m = Build.SOC_MANUFACTURER == null ? "" : Build.SOC_MANUFACTURER, n = Build.SOC_MODEL == null ? "" : Build.SOC_MODEL;
+            return (m + " " + n).trim();
+        }
+        static android.hardware.SensorManager sensorManager(InputDevice d) { return d.getSensorManager(); }
+        static float batteryCapacity(InputDevice d) {
+            android.hardware.BatteryState b = d.getBatteryState();
+            if (b == null || !b.isPresent() || Float.isNaN(b.getCapacity())) return Float.NaN;
+            return b.getCapacity();
+        }
+        static boolean canScheduleExactAlarms(android.app.AlarmManager am) { return am.canScheduleExactAlarms(); }
+        static Object addAudioModeListener(android.media.AudioManager am, java.util.concurrent.Executor ex, java.util.function.IntConsumer on) {
+            android.media.AudioManager.OnModeChangedListener l = on::accept;
+            am.addOnModeChangedListener(ex, l);
+            return l;
+        }
+        static void removeAudioModeListener(android.media.AudioManager am, Object h) {
+            if (h instanceof android.media.AudioManager.OnModeChangedListener) am.removeOnModeChangedListener((android.media.AudioManager.OnModeChangedListener) h);
         }
     }
 }

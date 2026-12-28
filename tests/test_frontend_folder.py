@@ -41,7 +41,7 @@ class Hook(unittest.TestCase):
         at = src.index(lines[0])
         # after the extra title_id, before the picked .nup, the All files access check and the path: an entry starts as its title ID does
         self.assertLess(src.index('String tid = Frontend.titleId(i.getStringExtra("title_id"));'), at)
-        for later in ('Game pg = tid == null ? pickedGame(i) : null;', 'if (!Environment.isExternalStorageManager() && !copiedGame(tid))',
+        for later in ('Game pg = tid == null ? pickedGame(i) : null;', 'if (!dev.peanuts.app.Api29.allFiles() && !copiedGame(tid))',
                       'if (tid != null) { byTitleId(tid); return; }', 'String path = pathOf(i);'):
             self.assertLess(at, src.index(later), later)
 

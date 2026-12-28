@@ -745,6 +745,7 @@ final class Prepare {
 
     /** Android's record of the packer's process ending after `from` (wall clock, ms): its reason (ApplicationExitInfo.REASON_*), 0 when there is none */
     private int packerEnd(long from) {
+        if (android.os.Build.VERSION.SDK_INT < 30) return 0;   // ApplicationExitInfo is API 30; Android 10 has no record
         try {
             ActivityManager am = c.getSystemService(ActivityManager.class);
             String want = c.getPackageName() + ":pack";

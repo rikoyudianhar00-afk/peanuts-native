@@ -145,7 +145,7 @@ final class UsbPad {
         if (!asked.add(d.getDeviceName())) return;   // asked already for this connection
         Native.note("input: USB controller " + name(d) + String.format(" (%04x:%04x)", d.getVendorId(), d.getProductId()) + ": Android makes no gamepad of it, asking to use it");
         Intent i = new Intent(GRANT).setPackage(a.getPackageName());
-        usb.requestPermission(d, PendingIntent.getBroadcast(a, 0, i, PendingIntent.FLAG_MUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));   // mutable: Android adds the device and the answer
+        usb.requestPermission(d, PendingIntent.getBroadcast(a, 0, i, (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0) | PendingIntent.FLAG_UPDATE_CURRENT));   // mutable (API 31): Android adds the device and the answer
     }
 
     private void open(UsbDevice d) {

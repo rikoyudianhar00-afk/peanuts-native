@@ -10,6 +10,10 @@ arm64, RAM 6-8 GB) dan apa yang belum bisa diverifikasi tanpa HP fisik.
 - Rilis `0.2.3-pocof1` (tag `v-poco-f1`) dan `0.2.3-pocof1.1` (tag `v-poco-f1.1`) dilaporkan **force close saat dibuka di
   Poco F1 Android 10 stok** dengan `Resources$NotFoundException` untuk `color/pn_bg`. Perbaikan tuntasnya ada di
   `0.2.3-pocof1.2` (tag `v-poco-f1.2`). Lihat bagian "Perbaikan 0.2.3-pocof1.2" di bawah.
+- Rilis `0.2.3-pocof1.2` juga masih force close setelah app tampil ~1 detik di HP yang sama:
+  `java.lang.NoSuchMethodError: No virtual method getDeviceProductInfo()... at dev.peanuts.screens.Screens.productInfo(Screens.java:168)`
+  (API 31 dipanggil langsung; `try/catch RuntimeException` tidak menangkap `Error`). Perbaikannya ada di `0.2.3-pocof1.3`
+  (tag `v-poco-f1.3`). Lihat bagian "Perbaikan 0.2.3-pocof1.3" di bawah.
 - **Tidak diverifikasi**: menjalankan APK di Android 10 (API 29) sungguhan; membuka launcher, library, settings, importer,
   save; men-build game di perangkat; menjalankan game di Adreno 630 dengan driver sistem maupun Turnip; performa dan suhu.
   Lingkungan build tidak punya emulator, HP, dump game, keys, atau firmware.
@@ -87,6 +91,63 @@ tempat framework memanggil `getDrawable()`/membaca warna tanpa tema ke `@color/p
 **Belum terverifikasi:** menjalankan `0.2.3-pocof1.2` di HP Poco F1 fisik (start, ganti tema, dialog, kontrol Frost/Glass).
 Lingkungan build hanya memverifikasi kompilasi resource, unit test tema, dan isi APK.
 
+**Laporan setelah 0.2.3-pocof1.2:** APK tampil sekitar 1 detik lalu force close dengan
+`java.lang.NoSuchMethodError: No virtual method getDeviceProductInfo()Landroid/hardware/display/DeviceProductInfo; in class Landroid/view/Display;`
+di `dev.peanuts.screens.Screens.productInfo(Screens.java:168)` dari `describe` → `log` → `BottomScreen.listen/watch/home` →
+`MainActivity.buildHome/build/onCreate`.
+
+## Perbaikan 0.2.3-pocof1.3: getDeviceProductInfo dan semua panggilan API 30+
+
+**Akar masalah:** `Screens.productInfo(Display)` memanggil `Display.getDeviceProductInfo()` (API 31) langsung (dulu juga melalui
+`DeviceProductInfo` di signature). Di Android 10 metode itu tidak ada, sehingga JVM melempar `NoSuchMethodError`; `Error` bukan
+`RuntimeException`, jadi `catch (RuntimeException)` di sekitarnya tidak menangkapnya. Audit lanjutan dengan `javac` terhadap
+`android-29/android.jar` dan scan constant pool menunjukkan beberapa panggilan API 30+ lain yang belum dijaga atau guard-nya salah
+(`getMaximumWindowMetrics`, `RenderEffect.createBlurEffect`/`setRenderEffect`, `ApplicationExitInfo`, `getHistoricalProcessExitReasons`,
+`setStateDescription`, `getThermalHeadroom`, `StorageVolume.getDirectory`, `getSensorManager`, `getBatteryState`,
+`isLowMemoryKillReportSupported`, `requestUnbufferedDispatch(int)`, `setPreferMinimalPostProcessing`, `setBackgroundBlurRadius`,
+`isCrossWindowBlurEnabled`, `addOnModeChangedListener`, `canScheduleExactAlarms`, `setForegroundServiceBehavior` API 31 yang dulu
+salah guard `>= 30`, `setRequireUserAction`, `Build.SOC_MANUFACTURER/SOC_MODEL`, `WindowInsets.CONSUMED`, `WindowInsetsController`,
+`VibrationEffect.Composition`, `RoundedCorner`, `Environment.isExternalStorageManager`, `ACTION_MANAGE_*_ALL_FILES_ACCESS_PERMISSION`).
+
+**Perubahan:**
+
+- `Screens.productInfo`: dibaca lewat refleksi (`Display.class.getMethod("getDeviceProductInfo")`, lalu
+  `getManufacturerPnpId()`/`getName()`), hanya bila `Build.VERSION.SDK_INT >= 31`, menangkap
+  `ReflectiveOperationException | RuntimeException | LinkageError`; import `DeviceProductInfo` dihapus. `describe`/`role` memakai
+  `String[]` hasil refleksi.
+- `Api29.java`: tambah shim `maxWindowBounds` (`getMaximumWindowMetrics`), `cutoutAlways` (cutout `ALWAYS` di 30+, `SHORT_EDGES`
+  di 29), `unbufferedJoy` (`requestUnbufferedDispatch(SOURCE_CLASS_JOYSTICK)`), `soc()` (`Build.SOC_*` di 31+, `Build.HARDWARE` di
+  29), `sensorManager(InputDevice)`, `deviceBatteryCapacity(InputDevice)`, `lowMemoryKillSupported`, `thermalHeadroom`,
+  `storageDirectory`, `canScheduleExactAlarms` (false di 29), `addAudioModeListener`/`removeAudioModeListener` (no-op di 29).
+- `ExitInfo.java` (baru): holder murni pengganti `ApplicationExitInfo` (field `processName`, `description`, `reason`, `status`,
+  `importance`, `pss`, `rss`, `pid`, `timestamp`; `history`/`newest` kosong/null di <30; `trace()`), dengan kelas bersarang `Api30`.
+  Dipakai `ExitWatch`, `PackService`, `BuildService`, `BuildLogShare`, `ReadinessActivity`.
+- Guard `Build.VERSION.SDK_INT` ditambahkan/dikoreksi: `ui/Glass.java` (`RenderEffect`/`setRenderEffect`/`createBlurEffect` hanya
+  >= 31, `Frost` di 29/30), `GameActivity` (audio mode listener >= 31, `RoundedCorner` >= 31), `PressHaptics`/`Haptics`
+  (`VibrationEffect.Composition` >= 30), `CompanionScreen` (`requestUnbufferedDispatch` >= 30), `TvPicture`
+  (`setPreferMinimalPostProcessing` >= 30), `Toasts` (blur >= 31), `LocalPage` (`WindowInsets.CONSUMED` >= 30, fallback
+  `consumeSystemWindowInsets()`), `ReleaseView`/`Sheet`/`AccountPage`/`OverlayLook`/`Row`/`Ondevice` (`setStateDescription` >= 30),
+  `TouchControls` (`setBlurBehindRadius` >= 31), `Prepare`/`RuntimeShaders`/`BuildLogShare`/`BuildService`/`BuildPipeline`
+  (`ApplicationExitInfo`/`getHistoricalProcessExitReasons`/`canScheduleExactAlarms` >= 30/31), `PackService`
+  (`setForegroundServiceBehavior` >= 31), `Install` (`setRequireUserAction` >= 31), `Updater`/`UsbPad` (`FLAG_MUTABLE` hanya
+  >= 31), `MainActivity`/`LibrarySettings`/`ReadinessActivity`/`SetupPage`/`Library*`/`KitWork`/`PackImportUi` memakai
+  `Api29.allFiles()`/`Api29.openAllFiles()`.
+- `tests/test_api29.py` (baru): memindai `app/src/main/java` dan `app/src/ondevice/java` untuk pola panggilan API 30+ yang ditemukan
+  audit; setiap kemunculan wajib berada dalam jendela guard `Build.VERSION.SDK_INT`/`Api29`/`Api30`/`Api31` atau shim (`Api29.java`,
+  `ExitInfo.java`), dengan allow-list `Glass`/`CompanionCrt` yang mensyaratkan guard tetap ada. Tes juga memeriksa refleksi
+  `getDeviceProductInfo`, isi shim `Api29`, `ExitInfo`, dan fallback kunci. Workflow fork menjalankan `tests.test_api29` bersama
+  `tests.test_themes.Api29FrameworkResources`.
+- Tes upstream yang mengecek potongan source diperbarui agar memeriksa bentuk ber-guard: `test_android_audiofocus`, `test_builds_page`,
+  `test_tv_screens`, `test_companion_screen`, `test_access_row`, `test_setup_steps`.
+
+**Verifikasi di lingkungan build:** kompilasi penuh `javac` terhadap `android-36/android.jar` sukses; daftar error `javac` terhadap
+`android-29/android.jar` dan scan constant pool class (85 referensi API >29 di 30 kelas) menunjukkan semua referensi tersisa hanya di
+`Api29`/`ExitInfo` atau di dalam guard `SDK_INT`. Unit test `tests.test_api29`, `tests.test_themes`, `packer.tests.test_android_api31`,
+`packer.tests.test_android_audiofocus`, dan tes terkait lain lulus.
+
+**Belum terverifikasi:** menjalankan `0.2.3-pocof1.3` di HP Poco F1 fisik (start, Home, library, settings, build, run game).
+Lingkungan build tidak punya emulator/HP Android 10.
+
 ## Yang diubah (ringkas)
 
 1. `app/build.gradle`
@@ -116,7 +177,7 @@ Lingkungan build hanya memverifikasi kompilasi resource, unit test tema, dan isi
    - `DM_VK_TEX_SOFT=1`, `DM_VK_TEX_SOFT_LEVELS=1`, `DM_VK_VEGETATION=0` (vegetasi penuh default off).
    - `DM_VK_PCACHE=<files>/vk_pipelines-poco-f1.bin` (cache pipeline persisten di folder file aplikasi), `DM_VK_PREWARM=2`.
    - `DM_NVN_SHDUMP` hanya bila toggle debug "Shader dump (debug)" di Game settings › Advanced dinyalakan (default mati).
-7. `PackService.java`: `setForegroundServiceBehavior` (API 30) dijaga dengan `SDK_INT >= 30`.
+7. `PackService.java`: `setForegroundServiceBehavior` (API 31) dijaga dengan `SDK_INT >= 31`; `ApplicationExitInfo` lewat `ExitInfo`.
 8. `res/drawable/pn_window_bg.xml`, `values/peanuts_theme.xml`, `values-night/peanuts_theme.xml`: perbaikan crash
    `windowBackground` di API 29 (lihat bagian "Perbaikan 0.2.3-pocof1.1").
 9. Semua `@color/pn_*` di tema, style, dan drawable diganti `?attr/pn*` atau warna polos `@color/pn_classic_*` (lihat bagian
@@ -130,8 +191,9 @@ Lingkungan build hanya memverifikasi kompilasi resource, unit test tema, dan isi
   ini, tetapi pengguna harus memberi izin Storage saat diminta. Bila izin ditolak, kartu "Allow file access" tetap muncul.
 - `android:foregroundServiceType="dataSync"` dan `mediaPlayback` adalah API 29 (ada di Android 10). Perilaku pembatasan
   foreground service Android 12+ tidak berlaku di Android 10.
-- Kode Java lain yang memakai API 30+ tanpa guard akan gagal dengan `NoSuchMethodError` saat dijalankan. Pencarian statis telah
-  dilakukan untuk pola yang diketahui (lihat daftar di atas), tetapi tidak ada emulator/CI lint API 29 yang memverifikasi semuanya.
+- Panggilan API 30+ sudah diaudit dengan `javac` terhadap `android-29/android.jar`, scan constant pool, dan tes statis
+  `tests/test_api29.py` (dijalankan di workflow fork), tetapi tidak ada emulator/HP Android 10 di lingkungan build yang menjalankan
+  semua jalur kode. Bila masih ada crash `NoSuchMethodError`/`NoClassDefFoundError` di HP, kirim stack trace-nya.
 - Game tetap membutuhkan Vulkan 1.3 (timeline semaphore, dynamic rendering, placed memory maps). Driver sistem Android 10 untuk
   Adreno 630 kemungkinan tidak memenuhi ini. **Turnip tidak dibundel.** Aplikasi hanya menyediakan tombol unduh dari rilis GitHub
   (`DriverFetch`); ketersediaan build Turnip untuk Adreno 630 (a630) dan kestabilannya di Android 10 tidak diverifikasi.

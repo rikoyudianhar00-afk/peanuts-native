@@ -169,7 +169,7 @@ final class SiteLink {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("device_key", deviceKey(c));
         m.put("model", SiteRules.model(Build.MANUFACTURER, Build.MODEL));
-        m.put("soc", (Build.SOC_MANUFACTURER + " " + Build.SOC_MODEL).trim());
+        m.put("soc", Api29.soc());   // SOC_MANUFACTURER/SOC_MODEL are API 31; Build.HARDWARE on API 29
         String gpu = GpuGl.name();
         if (gpu != null) m.put("gpu", gpu);
         GpuDriver.Info d = GpuDriver.selected(c);

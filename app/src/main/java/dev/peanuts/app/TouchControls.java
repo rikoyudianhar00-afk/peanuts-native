@@ -1,5 +1,7 @@
 package dev.peanuts.app;
 
+import android.os.Build;
+
 import android.app.Activity;
 import android.content.Context;
 import android.content.SharedPreferences;
@@ -1216,7 +1218,7 @@ final class TouchControls extends View implements dev.peanuts.companion.ArrangeS
         android.view.Window w = sheet.getWindow();
         if (w == null) return;
         android.view.WindowManager.LayoutParams lp = w.getAttributes();
-        lp.setBlurBehindRadius(0);
+        if (Build.VERSION.SDK_INT >= 31) lp.setBlurBehindRadius(0);   // API 31; Android 10 has no window blur
         lp.flags &= ~android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND;
         lp.gravity = (c.y > 0.5f ? android.view.Gravity.TOP : android.view.Gravity.BOTTOM) | android.view.Gravity.CENTER_HORIZONTAL;
         w.setAttributes(lp);

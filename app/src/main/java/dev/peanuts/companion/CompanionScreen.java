@@ -1,5 +1,7 @@
 package dev.peanuts.companion;
 
+import android.os.Build;
+
 import android.app.Activity;
 import android.app.Dialog;
 import android.graphics.Color;
@@ -68,9 +70,7 @@ public final class CompanionScreen extends Activity {
     }
 
     private static void edgeToEdge(Window w) {
-        WindowManager.LayoutParams a = w.getAttributes();
-        a.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
-        w.setAttributes(a);
+        dev.peanuts.app.Api29.cutoutAlways(w);
     }
 
     /** What the panel shows: the companion's page, or black while the game is on the TV (Companion.cover) until a companion takes this screen */
@@ -141,7 +141,7 @@ public final class CompanionScreen extends Activity {
     @Override public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
         // As GameActivity's window: joystick motion unbatched, each event handed on as it arrives instead of at this window's next frame
-        if (hasFocus) getWindow().getDecorView().requestUnbufferedDispatch(InputDevice.SOURCE_CLASS_JOYSTICK);
+        if (hasFocus && Build.VERSION.SDK_INT >= 30) getWindow().getDecorView().requestUnbufferedDispatch(InputDevice.SOURCE_CLASS_JOYSTICK);   // API 30; Android 10 keeps its batching
     }
 
     /** Never finishes this activity: Companion does (a key the game did not take can still end up here) */

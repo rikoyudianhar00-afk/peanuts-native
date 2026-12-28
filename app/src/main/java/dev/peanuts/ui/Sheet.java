@@ -1,5 +1,7 @@
 package dev.peanuts.ui;
 
+import android.os.Build;
+
 import android.app.AlertDialog;
 import android.content.Context;
 import android.content.DialogInterface;
@@ -407,7 +409,7 @@ public class Sheet extends AlertDialog.Builder {
             bar.setMax(names.length - 1);
             bar.setProgress(index);
             if (label != null) bar.setContentDescription(label);
-            bar.setStateDescription(names[index]);
+            if (Build.VERSION.SDK_INT >= 30) bar.setStateDescription(names[index]);   // API 30
             bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
                 @Override public void onProgressChanged(SeekBar b, int v, boolean user) { set(v); if (user) onChange.accept(v); }
                 @Override public void onStartTrackingTouch(SeekBar b) {}
@@ -438,7 +440,7 @@ public class Sheet extends AlertDialog.Builder {
         public void set(int index) {
             if (bar.getProgress() != index) bar.setProgress(index);
             value.setText(names[index]);
-            bar.setStateDescription(names[index]);
+            if (Build.VERSION.SDK_INT >= 30) bar.setStateDescription(names[index]);   // API 30
         }
     }
 

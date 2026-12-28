@@ -1,5 +1,7 @@
 package dev.peanuts.ingame;
 
+import android.os.Build;
+
 import android.content.Context;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
@@ -260,7 +262,7 @@ public final class Row extends LinearLayout {
         super.onInitializeAccessibilityNodeInfo(n);
         n.setContentDescription(sub.getVisibility() == VISIBLE ? label.getText() + ", " + sub.getText() : label.getText());
         if (kind == SWITCH) { n.setCheckable(true); n.setChecked(at == 1); }
-        else n.setStateDescription(state());
+        else if (Build.VERSION.SDK_INT >= 30) n.setStateDescription(state());   // API 30
         if (kind == CHOICE || kind == SLIDER) {
             int hi = kind == CHOICE ? names.length - 1 : notch.steps();
             n.setRangeInfo(AccessibilityNodeInfo.RangeInfo.obtain(AccessibilityNodeInfo.RangeInfo.RANGE_TYPE_INT, 0, hi, at));

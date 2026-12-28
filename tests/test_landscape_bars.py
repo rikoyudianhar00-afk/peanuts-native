@@ -15,7 +15,8 @@ MANIFEST = REPO / 'app/src/main/AndroidManifest.xml'
 # The game's windows hide the bars in every orientation themselves: the game, its companion on the built-in display, the companion's page over the game
 # and Arrange screens, and the in-game menu's dialogs (Pop). The black cover of Screens off hides them with its own flags
 OWN = {'dev/peanuts/app/GameActivity.java', 'dev/peanuts/companion/CompanionScreen.java', 'dev/peanuts/companion/CompanionDialog.java',
-       'dev/peanuts/companion/ArrangeScreens.java', 'dev/peanuts/ingame/Pop.java', 'dev/peanuts/ui/SystemBars.java'}
+       'dev/peanuts/companion/ArrangeScreens.java', 'dev/peanuts/ingame/Pop.java', 'dev/peanuts/ui/SystemBars.java',
+       'dev/peanuts/app/Api29.java'}   # Api29 is the fork's shim; its Api30 holder keeps the API 30+ bars calls
 
 
 def read(p):
@@ -45,10 +46,13 @@ class Helper(unittest.TestCase):
 
     def test_landscape_hides_portrait_shows(self):
         fit = self.src[self.src.index('static void fit('):]
-        self.assertRegex(fit, r'orientation == Configuration\.ORIENTATION_LANDSCAPE\) \{\s*c\.setSystemBarsBehavior\(WindowInsetsController\.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE\);'
-                              r'\s*c\.hide\(WindowInsets\.Type\.systemBars\(\)\);\s*\} else \{\s*c\.show\(WindowInsets\.Type\.systemBars\(\)\);')
+        self.assertIn('dev.peanuts.app.Api29.fitBars(w, w.getContext().getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE);', fit)
+        # the API 30+ path in Api29.Api30: the same swipe as the game, hide in landscape, show in portrait
+        api29 = read(SRC / 'dev/peanuts/app/Api29.java')
+        self.assertRegex(api29, r'c\.setSystemBarsBehavior\(android\.view\.WindowInsetsController\.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE\);'
+                               r'\s*c\.hide\(WindowInsets\.Type\.systemBars\(\)\);\s*\} else c\.show\(WindowInsets\.Type\.systemBars\(\)\);')
         game = read(SRC / 'dev/peanuts/app/GameActivity.java')
-        self.assertIn('c.setSystemBarsBehavior(android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);', game, 'the same swipe as the game')
+        self.assertIn('dev.peanuts.app.Api29.hideBars(getWindow());', game, 'the same swipe as the game')
 
 
 class EveryWindow(unittest.TestCase):

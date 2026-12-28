@@ -87,6 +87,7 @@ final class PressHaptics {
     @android.annotation.SuppressLint("WrongConstant")
     private static int effect(Vibrator v, int kind) {
         int e = PressFeel.predefined(kind);
+        if (Build.VERSION.SDK_INT < 30) return e;   // areEffectsSupported is API 30; Android 10 plays the effect as it is
         return v.areEffectsSupported(e)[0] == Vibrator.VIBRATION_EFFECT_SUPPORT_NO ? PressFeel.publicEffect(e) : e;
     }
 
@@ -105,6 +106,7 @@ final class PressHaptics {
     @android.annotation.SuppressLint("WrongConstant")
     static int way(Vibrator v, List<PressFeel.Step> steps) {
         if (v == null || steps == null) return KEY_TAP;
+        if (Build.VERSION.SDK_INT < 30) return v.hasAmplitudeControl() ? PULSES : KEY_TAP;   // composition/effect queries are API 30
         int[] prims = new int[steps.size()], effects = new int[steps.size()];
         for (int k = 0; k < prims.length; k++) { prims[k] = steps.get(k).primitive(); effects[k] = effect(v, steps.get(k).kind); }
         if (v.areAllPrimitivesSupported(prims)) return PRIMITIVES;

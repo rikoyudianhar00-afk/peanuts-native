@@ -23,9 +23,9 @@ mengikuti upstream. Branch kerja: `poco-f1`.
 | Area | Perubahan | File |
 | --- | --- | --- |
 | `minSdk` | Turun dari 31 ke **29 (Android 10)**. Nilai 30-33 masih bisa diminta dengan `-PnxMinSdk=`. | `app/build.gradle` |
-| Kompatibilitas API 29 | Kelas baru `Api29` membungkus semua panggilan API 30+: edge-to-edge, `WindowInsets.Type`, `WindowInsetsController`, `getCurrentWindowMetrics`, `VibratorManager`, `Activity.getDisplay`, `isMinimalPostProcessingSupported`, dan `Environment.isExternalStorageManager`. Di Android 10 dipakai fallback lama (flag system UI, `getSystemWindowInsets()`, `getDefaultDisplay()`, vibrator biasa). | `app/src/main/java/dev/peanuts/app/Api29.java` dan pemanggilnya (~50 file Java) |
+| Kompatibilitas API 29 | Kelas `Api29` membungkus panggilan API 30+ (edge-to-edge, `WindowInsets.Type`, `WindowInsetsController`, `getMaximumWindowMetrics`, cutout `ALWAYS`, `requestUnbufferedDispatch` joystick, `VibratorManager`, `getDisplay`, `isMinimalPostProcessingSupported`, `isExternalStorageManager`, `StorageVolume.getDirectory`, `PowerManager.getThermalHeadroom`, `ActivityManager.isLowMemoryKillReportSupported`, `AlarmManager.canScheduleExactAlarms`, `Build.SOC_*`, `InputDevice.getSensorManager`/`getBatteryState`, `AudioManager.addOnModeChangedListener`). Di Android 10 dipakai fallback lama; panggilan lain dijaga `Build.VERSION.SDK_INT`. `ApplicationExitInfo` (API 30) diganti holder `ExitInfo`. `Display.getDeviceProductInfo()` (API 31) dibaca lewat refleksi di `Screens` dengan guard `SDK_INT >= 31` dan menangkap `LinkageError`. | `app/src/main/java/dev/peanuts/app/Api29.java`, `ExitInfo.java`, `Screens.java`, dan pemanggilnya |
 | Izin file | Di Android 10, "All files access" diganti izin `WRITE_EXTERNAL_STORAGE` + `requestLegacyExternalStorage="true"` (dan `READ_EXTERNAL_STORAGE`), karena `MANAGE_EXTERNAL_STORAGE` baru ada di Android 11. Tombol izin di aplikasi meminta izin storage di API 29 dan membuka halaman All files access di API 30+. | `AndroidManifest.xml`, `Api29.java` |
-| Notifikasi | `Notification.Builder.setForegroundServiceBehavior` (API 30) diberi guard `SDK_INT >= 30`. Izin `POST_NOTIFICATIONS` sudah diguard `SDK_INT >= 33` dari upstream. | `PackService.java` |
+| Notifikasi | `Notification.Builder.setForegroundServiceBehavior` (API 31) diberi guard `SDK_INT >= 31`. Izin `POST_NOTIFICATIONS` sudah diguard `SDK_INT >= 33` dari upstream. | `PackService.java` |
 | Gate Android 13 | Baris `android.sdk` di readiness check diturunkan dari 33 ke **29**. Di Android 10-12 game **boleh dicoba**: muncul peringatan sekali ("Ready, with limits" + tombol Continue/Details/Back dan "Don't show this again"), bukan penolakan. Di bawah Android 10 tetap gagal. | `Readiness.java`, `GameActivity.java` |
 | Resolusi | Default jendela **1280x720** (sebelumnya 1920x1080) dan default **Resolution scale 0.5x**, jadi target render game sekitar 640x360. Bisa diubah di Settings › Performance and picture atau per game. | `Prefs.java`, `ResScale.java` |
 | Frame cap | Default **30 fps** (sebelumnya 60). Bisa diubah per game / di panel in-game. | `Prefs.java` |
@@ -33,6 +33,7 @@ mengikuti upstream. Branch kerja: `poco-f1`.
 | Shader cache | Pipeline cache Vulkan persisten disimpan di folder file aplikasi (`files/vk_pipelines-poco-f1.bin`, `DM_VK_PCACHE`), bukan di folder cache yang bisa dihapus Android. **Prewarm shader** aktif dengan 2 thread (`DM_VK_PREWARM=2`, bisa 0-4). | `GameActivity.java`, `Prefs.java` |
 | Shader dump | **Mati di rilis.** Toggle debug baru "Shader dump (debug)" di Game settings › Advanced menulis shader yang hilang ke `files/shader_dump` (`DM_NVN_SHDUMP`). | `GameSettings.java`, `Prefs.java`, `GameActivity.java` |
 | Judul aplikasi | Nama tampilan menjadi **"Peanuts Native Poco F1"** (label launcher `app_name`). | `app/build.gradle` |
+| Perbaikan crash 0.2.3-pocof1.3 | `0.2.3-pocof1.2` force close di `Screens.productInfo` (`NoSuchMethodError: Display.getDeviceProductInfo()`, API 31; `RuntimeException` tidak menangkap `Error`). Kini `getDeviceProductInfo` dibaca lewat refleksi hanya di `SDK_INT >= 31` dan menangkap `LinkageError`; semua panggilan API 30+ lain di kode app (`ApplicationExitInfo`, `RenderEffect`, `setStateDescription`, `getThermalHeadroom`, `getDirectory`, `setPreferMinimalPostProcessing`, `setBackgroundBlurRadius`, `SOC_*`, `canScheduleExactAlarms`, `setRequireUserAction`, `WindowInsets.CONSUMED`, dll.) dijaga `SDK_INT` atau lewat `Api29`/`ExitInfo`. Tes `tests/test_api29.py` memindai panggilan API 30+ tanpa guard. | `screens/Screens.java`, `app/Api29.java`, `app/ExitInfo.java`, `ui/Glass.java`, `tests/test_api29.py`, dll. |
 | Driver GPU | Tidak ada driver yang dibundel ke APK. Halaman **Settings › GPU driver › Download…** dari upstream tetap tersedia untuk mengunduh Turnip/Adreno dari rilis GitHub; default tetap **driver sistem** (fallback) sampai Anda memilih driver terpasang. | `DriverFetch.java`, `GpuDriver.java` |
 | Perbaikan crash start Android 10 | Di API 29, framework meng-inflate `@color/pn_*` (color state list berisi `?attr/...`) sebagai `StateListDrawable` lalu gagal. `windowBackground` kini memakai shape `@drawable/pn_window_bg`; `colorBackground` dan `colorPrimaryDark` memakai warna polos `@color/pn_classic_bg` / `@color/pn_classic_card`; semua warna di tema, style, ikon, dan drawable memakai `?attr/pn*` (bukan `@color/pn_*`). `res/color/pn_*.xml` tetap ada hanya untuk `getColor` di Java, jadi ganti tema tetap jalan. Dibuat untuk bug: aplikasi force close saat dibuka di Poco F1 Android 10. | `res/drawable/pn_window_bg.xml`, `pn_dialog_bg.xml`, `pn_parts_dialog.xml`, `pn_parts_check/radio/seek/field.xml`, `res/values*/peanuts_theme.xml`, `themes.xml`, `peanuts_icons.xml`, `peanuts_parts.xml`, hapus `res/color/pn_parts_sheet.xml` & `pn_parts_frost.xml` |
 
@@ -48,7 +49,7 @@ mengikuti upstream. Branch kerja: `poco-f1`.
 
 ## Cara pasang
 
-1. Unduh APK terbaru dari halaman Releases repo fork ini (tag `v-poco-f1.2`, file `peanuts-native-poco-f1-0.2.3-pocof1.2-arm64.apk`) dan pasang (izinkan "Install unknown apps"). Rilis `v-poco-f1` (0.2.3-pocof1) dan `v-poco-f1.1` (0.2.3-pocof1.1) **force close saat dibuka di Android 10**; jangan dipakai.
+1. Unduh APK terbaru dari halaman Releases repo fork ini (tag `v-poco-f1.3`, file `peanuts-native-poco-f1-0.2.3-pocof1.3-arm64.apk`) dan pasang (izinkan "Install unknown apps"). Rilis `v-poco-f1` (0.2.3-pocof1), `v-poco-f1.1` (0.2.3-pocof1.1), dan `v-poco-f1.2` (0.2.3-pocof1.2) **force close di Android 10**; jangan dipakai.
 2. Saat pertama dibuka, izinkan akses file ("Allow all files access" di Android 11+, atau izin Storage di Android 10).
 3. Tambahkan **Keys** (`prod.keys`), pilih **Game folder**, dan tambahkan **Firmware**.
 4. Tambahkan game dari dump Anda, lalu **Build** (persiapan di perangkat). Build game bisa lama di SD845; jangan tutup aplikasi.
@@ -59,8 +60,9 @@ mengikuti upstream. Branch kerja: `poco-f1`.
 ## Catatan dan batasan yang diketahui
 
 - Aplikasi (launcher, library, settings, importer, save) dirancang tetap berjalan di Android 10 lewat lapisan `Api29`. Rilis
-  0.2.3-pocof1.2 memperbaiki force close saat start di Android 10: `windowBackground`, `colorBackground`, `colorPrimaryDark`, dan
-  semua drawable/style tidak lagi memakai `@color/pn_*` (selector berisi atribut tema) yang gagal di-inflate framework di API 29.
+  0.2.3-pocof1.2 memperbaiki force close saat start karena `@color/pn_*` (selector berisi atribut tema) gagal di-inflate di API 29;
+  rilis 0.2.3-pocof1.3 memperbaiki `NoSuchMethodError: Display.getDeviceProductInfo()` di `Screens.productInfo` dan menutup semua
+  panggilan API 30+ lain di kode app (lewat `Api29`, `ExitInfo`, guard `SDK_INT`, atau refleksi) plus tes statis `tests/test_api29.py`.
   Perbaikan ini **belum diuji di HP fisik**, karena itu tetap uji di perangkat Anda. Lihat
   `peanuts-docs/development/android/POCO-F1.md` untuk catatan teknis dan bagian yang belum terverifikasi.
 - Game membutuhkan Vulkan 1.3, timeline semaphore, dynamic rendering, dan placed memory maps. Bila driver (sistem atau Turnip) tidak

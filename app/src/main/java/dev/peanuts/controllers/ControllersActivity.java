@@ -566,10 +566,14 @@ public final class ControllersActivity extends Activity implements InputManager.
                 int oldPct = c.batteryPct;
                 int newPct = oldPct;
                 try {
-                    BatteryState b = d.getBatteryState();
-                    if (b != null && b.isPresent() && !Float.isNaN(b.getCapacity())) {
-                        int pct = Math.round(b.getCapacity() * 100);
-                        newPct = pct >= 0 ? pct : -1;
+                    if (android.os.Build.VERSION.SDK_INT >= 31) {   // BatteryState is API 31
+                        BatteryState b = d.getBatteryState();
+                        if (b != null && b.isPresent() && !Float.isNaN(b.getCapacity())) {
+                            int pct = Math.round(b.getCapacity() * 100);
+                            newPct = pct >= 0 ? pct : -1;
+                        } else {
+                            newPct = -1;
+                        }
                     } else {
                         newPct = -1;
                     }
@@ -624,7 +628,7 @@ public final class ControllersActivity extends Activity implements InputManager.
                     boolean oldGyro = c.gyro;
                     boolean newGyro = oldGyro;
                     try {
-                        android.hardware.SensorManager sm = d.getSensorManager();
+                        android.hardware.SensorManager sm = dev.peanuts.app.Api29.sensorManager(d);   // API 31; null on API 29
                         newGyro = sm != null && sm.getDefaultSensor(android.hardware.Sensor.TYPE_GYROSCOPE) != null;
                         c.gyro = newGyro;
                     } catch (Throwable e) {

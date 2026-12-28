@@ -347,17 +347,17 @@ public final class PackService extends Service {
             else {
                 // Android's own record of that process's end (ApplicationExitInfo), not a guess: only an end for memory halves the workers. Mario Kart 8 Deluxe's
                 // split went 4 → 2 → 1 workers over three ends with 11 GB free, each run slower than the one before, and nothing in the log said what ended it
-                ApplicationExitInfo exit = ExitWatch.exitInfo(this, android.app.Application.getProcessName(), j.packPid(), j.updated());
-                int reason = exit == null ? ExitNotice.NONE : exit.getReason();
-                int status = exit == null ? 0 : exit.getStatus();
+                ExitInfo exit = ExitWatch.exitInfo(this, android.app.Application.getProcessName(), j.packPid(), j.updated());   // null on API 29
+                int reason = exit == null ? ExitNotice.NONE : exit.reason;
+                int status = exit == null ? 0 : exit.status;
                 String abort = null;
                 if (exit != null && reason == ExitNotice.CRASH_NATIVE) {
-                    try { abort = dev.peanuts.build.BuildWatch.abortMessage(exit.getTraceInputStream(), 32 << 20); } catch (IOException ignored) {}
+                    try { abort = dev.peanuts.build.BuildWatch.abortMessage(exit.trace(), 32 << 20); } catch (RuntimeException ignored) {}
                 }
-                boolean reduce = ExitNotice.reducePackWorkers(reason, status, ActivityManager.isLowMemoryKillReportSupported(), abort);
+                boolean reduce = ExitNotice.reducePackWorkers(reason, status, dev.peanuts.app.Api29.lowMemoryKillSupported(getSystemService(ActivityManager.class)), abort);
                 if (reduce) j.memLevelUp();
                 String detail = exit == null ? "Android has no matching exit record"
-                        : dev.peanuts.build.BuildLogBundle.reason(reason) + ", status " + status + ", " + exit.getRss() / 1024 + " MB resident"
+                        : dev.peanuts.build.BuildLogBundle.reason(reason) + ", status " + status + ", " + exit.rss / 1024 + " MB resident"
                         + (abort == null ? "" : ", abort message: " + abort.replace('\n', ' '));   // a crash that steps the workers down stays visible in the log
                 stepLog(j, "the build process ended (" + detail + "); resuming with " + (reduce ? "fewer" : "the same")
                         + " workers (level " + j.memLevel() + "; " + memLine() + ")");
@@ -479,7 +479,7 @@ public final class PackService extends Service {
     /** The thermal headroom now (getThermalHeadroom: 1.0 is SEVERE), NaN when the phone has none or it was asked less than a second ago */
     private float headroom() {
         try {
-            return pm.getThermalHeadroom(0);
+            return dev.peanuts.app.Api29.thermalHeadroom(pm, 0);   // API 30; NaN on API 29
         } catch (RuntimeException e) {
             return Float.NaN;
         }
@@ -2022,7 +2022,7 @@ public final class PackService extends Service {
         Notification.Builder b = new Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_peanut_mono).setOnlyAlertOnce(true)
                 .setCategory(Notification.CATEGORY_PROGRESS)
                 .setContentIntent(PendingIntent.getActivity(this, 0, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
-        if (android.os.Build.VERSION.SDK_INT >= 30) b.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE);   // API 30; Android 10 keeps the default
+        if (android.os.Build.VERSION.SDK_INT >= 31) b.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE);   // API 31; Android 10/11 keep the default
         String name = j == null ? "a game" : j.name();
         String sim = engine.simulated() ? ", simulated" : "";
         if (j == null) return b.setContentTitle("Building " + name + sim).setContentText("Starting…").build();

@@ -3,7 +3,6 @@ package dev.peanuts.app;
 import android.app.Activity;
 import android.app.ActivityManager;
 import android.app.AlertDialog;
-import android.app.ApplicationExitInfo;
 import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
@@ -135,15 +134,15 @@ final class ExitWatch {
         return false;
     }
 
-    /** shared by game exit notices and pack retries. A PID can be reused, so take the first matching exit since the saved run. */
-    static ApplicationExitInfo exitInfo(Context c, String process, int pid, long start) {
+    /** shared by game exit notices and pack retries. A PID can be reused, so take the first matching exit since the saved run; null on API 29 (the record alone) */
+    static ExitInfo exitInfo(Context c, String process, int pid, long start) {
         ActivityManager am = c.getSystemService(ActivityManager.class);
-        if (am == null || pid <= 0 || start <= 0) return null;
+        if (am == null || pid <= 0 || start <= 0 || android.os.Build.VERSION.SDK_INT < 30) return null;
         try {
-            ApplicationExitInfo first = null;
-            for (ApplicationExitInfo e : am.getHistoricalProcessExitReasons(c.getPackageName(), pid, 0)) {
-                if (e.getTimestamp() < start) break;   // Android returns the newest exit first
-                if (process.equals(e.getProcessName())) first = e;
+            ExitInfo first = null;
+            for (ExitInfo e : ExitInfo.history(c, c.getPackageName(), pid, 0)) {
+                if (e.timestamp < start) break;   // Android returns the newest exit first
+                if (process.equals(e.processName)) first = e;
             }
             return first;
         } catch (RuntimeException ignored) { /* not available: the record alone */ }
@@ -181,11 +180,11 @@ final class ExitWatch {
         if (!ExitNotice.pending(rec)) return null;
         int pid = (int) num(rec.get("pid"));
         if (pid == android.os.Process.myPid() || pid > 0 && alive(c, pid)) return null;
-        ApplicationExitInfo e = exitInfo(c, c.getPackageName() + ":game", pid, num(rec.get("start")) - 1000);   // process-specific lookup
+        ExitInfo e = exitInfo(c, c.getPackageName() + ":game", pid, num(rec.get("start")) - 1000);   // process-specific lookup
         if (e == null && waitForAndroid && !ExitNotice.selfExplained(rec)) return null;
-        boolean bg = e != null && e.getImportance() > ActivityManager.RunningAppProcessInfo.IMPORTANCE_VISIBLE;
-        int reason = e == null ? ExitNotice.NONE : e.getReason(), status = e == null ? 0 : e.getStatus();
-        String desc = e == null ? null : e.getDescription();
+        boolean bg = e != null && e.importance > ActivityManager.RunningAppProcessInfo.IMPORTANCE_VISIBLE;
+        int reason = e == null ? ExitNotice.NONE : e.reason, status = e == null ? 0 : e.status;
+        String desc = e == null ? null : e.description;
         String why = ExitNotice.cause(rec, reason, status, desc, bg, tail(logOf(c, rec), 32 * 1024));
         return why == null ? null : new End(why, reason, status, desc, bg);
     }

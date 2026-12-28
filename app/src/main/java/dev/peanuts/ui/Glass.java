@@ -394,7 +394,8 @@ public final class Glass {
             Rect b = getBounds();
             if (b.isEmpty()) return;
             View host = host(this);
-            if (host == null || !c.isHardwareAccelerated() || !through(c, host, b)) { frost.draw(c); return; }
+            // RenderNode.setRenderEffect is API 31: on Android 10/11 the frozen pane (Frost) draws instead
+            if (Build.VERSION.SDK_INT < 31 || host == null || !c.isHardwareAccelerated() || !through(c, host, b)) { frost.draw(c); return; }
             if (Build.VERSION.SDK_INT < 33 || bender == null) {   // Android 12, or no shader: the piece blurred, the tint over it, the rim
                 c.drawPath(path, tintPaint);
                 drawRim(c);
@@ -403,6 +404,7 @@ public final class Glass {
 
         /** The background's piece under b, bent (or blurred), clipped to the shape. False when the window has no background to read */
         private boolean through(Canvas c, View host, Rect b) {
+            if (Build.VERSION.SDK_INT < 31) return false;   // setRenderEffect is API 31
             double[] f = Backdrop.field(host);
             if (f == null) return false;
             watch(host);
@@ -417,7 +419,7 @@ public final class Glass {
                     Backdrop.paint(rc, ctx, Themes.current(ctx), (float) f[0] + (b.left - pad) / d, (float) f[1] + (b.top - pad) / d, (float) f[2], (float) f[3], (float) f[4], pw / d, ph / d, d, f[5]);
                 } finally { node.endRecording(); }
                 if (w != effectW || h != effectH || rad != effectR) {
-                    node.setRenderEffect(effect(w, h));
+                    node.setRenderEffect((RenderEffect) effect(w, h));
                     effectW = w; effectH = h; effectR = rad;
                 }
                 int save = c.save();
@@ -443,7 +445,7 @@ public final class Glass {
             return piece;
         }
 
-        private RenderEffect effect(int w, int h) {
+        private Object effect(int w, int h) {
             if (Build.VERSION.SDK_INT >= 33 && !benderFailed) {
                 try {
                     if (bender == null) bender = new Bender();
@@ -454,7 +456,8 @@ public final class Glass {
                     Log.w(TAG, "glass shader: " + e);
                 }
             }
-            return RenderEffect.createBlurEffect(9f * d, 9f * d, Shader.TileMode.CLAMP);
+            if (Build.VERSION.SDK_INT >= 31) return RenderEffect.createBlurEffect(9f * d, 9f * d, Shader.TileMode.CLAMP);   // API 31
+            return null;
         }
     }
 

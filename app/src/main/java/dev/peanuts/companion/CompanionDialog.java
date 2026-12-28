@@ -27,7 +27,7 @@ final class CompanionDialog extends Dialog {
         setContentView(page.create());
         // CompanionPage sets both for the second screen, where the game keeps the focus (ALT_FOCUSABLE_IM alone would keep the keyboard off this window)
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM);
-        getWindow().getAttributes().layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;   // as the game's window
+        dev.peanuts.app.Api29.cutoutAlways(getWindow());   // as the game's window
         dev.peanuts.app.Api29.edgeToEdge(getWindow());
         dev.peanuts.app.Api29.hideBars(getWindow());
     }

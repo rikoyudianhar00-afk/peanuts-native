@@ -15,7 +15,7 @@ class AccessRow(unittest.TestCase):
 
     def test_when_it_shows(self):
         self.assertNotIn('accessCard', self.main, "Home's card is gone")
-        self.assertIn('if (gameBox != null) dev.peanuts.ui.Library.accessNeeded(this, !Environment.isExternalStorageManager() && listNeedsAccess());', self.main)
+        self.assertIn('if (gameBox != null) dev.peanuts.ui.Library.accessNeeded(this, !dev.peanuts.app.Api29.allFiles() && listNeedsAccess());', self.main)   # Environment.isExternalStorageManager() is API 30: Api29.allFiles()
         need = self.lib[self.lib.index('public static void accessNeeded('):self.lib.index('public static void accessNeeded(') + 400]
         self.assertIn('if (need == accessNeeded) return;', need)
         self.assertIn('current.shown = null; current.render();', need, 'a change draws Home again, past the signature that keeps it')

@@ -513,11 +513,7 @@ public final class LibrarySettings {
 
     /** As upstream's MainActivity.openAccessSettings: the app's own All files access page, else the list */
     static void openAccessSettings(Activity a) {
-        try {
-            a.startActivity(new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:" + a.getPackageName())));
-        } catch (Exception e) {
-            a.startActivity(new Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION));
-        }
+        dev.peanuts.app.Api29.openAllFiles(a);   // Android 11+ All files access page; Android 10 asks for the storage permission
     }
 
     /**

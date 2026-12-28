@@ -57,7 +57,7 @@ class Wiring(unittest.TestCase):
     def test_a_way_past_the_picker(self):
         # #1384: Android's folder picker refuses the storage's top and Download, so a player with no other folder was stuck on the games step
         games = between(src(UI / 'SetupPage.java'), 'private static void games(', '\n    }\n')
-        self.assertIn('if (Environment.isExternalStorageManager()) {', games, 'by path only with All files access')
+        self.assertIn('if (dev.peanuts.app.Api29.allFiles()) {', games, 'by path only with All files access (Api29.allFiles: Environment.isExternalStorageManager is API 30)')
         self.assertIn('LibraryFolders.picked(a, FolderKinds.GAMES, download.getPath(), null)', games, 'Download as a game folder, without the picker')
         self.assertIn('games.isDirectory() || games.mkdirs()', games, 'a Games folder made and added, without the picker')
         self.assertIn('LibraryFolders.picked(a, FolderKinds.GAMES, games.getPath(), null)', games)
@@ -83,7 +83,7 @@ class Wiring(unittest.TestCase):
         page = src(UI / 'SetupPage.java')
         access = between(page, 'private static void access(Activity a,', '\n    }\n')
         self.assertIn('LibrarySettings.openAccessSettings(a)', access, "the first step: Android's page for the app")
-        self.assertIn('st.access = Environment.isExternalStorageManager();', page)
+        self.assertIn('st.access = dev.peanuts.app.Api29.allFiles();', page)
         self.assertIn('go(a, SetupSteps.next(Step.WELCOME))', page, 'Set up leads to the first step')
         self.assertIn('PeanutsPrefs.setupFurthest(a, s.key)', page, 'the peanut cracks only for a step the player reached')
 

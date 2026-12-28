@@ -50,8 +50,12 @@ class Windows(unittest.TestCase):
         # Android lets only a focusable window hide the bars, and a display without one holds Back for 5 s, then reports the app as not responding
         self.assertNotIn('FLAG_NOT_FOCUSABLE', self.oncreate)
         self.assertIn('FLAG_NOT_TOUCHABLE', self.oncreate)
-        self.assertIn('BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE', self.oncreate)
-        self.assertIn('hide(WindowInsets.Type.systemBars())', self.oncreate)
+        self.assertIn('dev.peanuts.app.Api29.edgeToEdge(w)', self.oncreate)
+        self.assertIn('dev.peanuts.app.Api29.hideBars(w)', self.oncreate)
+        api29 = (PEANUTS.parent / 'app/Api29.java').read_text(encoding='utf-8')
+        self.assertIn('if (Build.VERSION.SDK_INT >= 30) { Api30.fitBars(w, hide); return; }', api29)   # WindowInsetsController is API 30
+        self.assertIn('BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE', api29)
+        self.assertIn('hide(WindowInsets.Type.systemBars())', api29)
 
     def test_the_page_is_a_panel_that_never_takes_the_focus(self):
         self.assertIn('TYPE_APPLICATION_PANEL', self.oncreate)

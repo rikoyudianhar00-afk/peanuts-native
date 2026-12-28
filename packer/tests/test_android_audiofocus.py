@@ -27,14 +27,15 @@ class Wiring(unittest.TestCase):
     # mode stands in for a phone call
     def test_play_with_other_apps_sound(self):
         t = ACTIVITY.read_text(encoding='utf-8')
-        i = t.index('if (dev.peanuts.PeanutsPrefs.mixAudio(this)) {')
+        i = t.index('if (dev.peanuts.PeanutsPrefs.mixAudio(this) && Build.VERSION.SDK_INT >= 31) {')   # the audio mode listener is API 31
         on, off = t[i:t.index('\n\n', i)].split('} else {')   # the block ends at its blank line
         self.assertIn('Native.audioInterrupt(AudioFocus.interrupts(m))', on)              # the mode listener goes through AudioFocus
-        self.assertIn('addOnModeChangedListener(', on)
+        self.assertIn('Api29.addAudioModeListener(', on)
+        self.assertIn('am.addOnModeChangedListener(ex, l)', (REPO / 'app/src/main/java/dev/peanuts/app/Api29.java').read_text(encoding='utf-8'))   # the API 31 call stays behind the shim
         self.assertNotIn('requestFocus()', on)                                              # on: no focus asked for
         self.assertIn('new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)', off)   # off: the request as before
         self.assertIn('if (requestFocus()) Native.audioInterrupt(false);', off)
-        self.assertIn('removeOnModeChangedListener(audioMode)', t)                          # the listener goes with the screen
+        self.assertIn('Api29.removeAudioModeListener(audio, audioMode)', t)                 # the listener goes with the screen
         start = t[t.index('protected void onStart()'):t.index('protected void onResume()')]
         self.assertIn('if (audio != null && audioMode != null) Native.audioInterrupt(AudioFocus.interrupts(audio.getMode()));', start)
         self.assertLess(start.index('AudioFocus.interrupts(audio.getMode())'), start.index('Native.lifecycle(2)'))   # the return follows the mode as it is now

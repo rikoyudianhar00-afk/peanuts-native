@@ -102,7 +102,8 @@ class Wiring(unittest.TestCase):
         self.assertIn('pill.addView(r, 0)', pills, 'the newest on top, the shape grows')
         self.assertIn('tall * 0.28f / dp(48)', pills, 'at most as many rows as fit in 28 % of the window')
         self.assertIn('Gravity.TOP | Gravity.CENTER_HORIZONTAL', pills, 'always at the top center')
-        self.assertIn('WindowInsets.Type.statusBars()', pills, 'under the status bar')
+        self.assertIn('dev.peanuts.app.Api29.insets(wi, dev.peanuts.app.Api29.STATUS | dev.peanuts.app.Api29.CUTOUT).top', pills, 'under the status bar (Api29.insets: WindowInsets.Type is API 30)')
+        self.assertIn('WindowInsets.Type.statusBars()', read(REPO / 'app/src/main/java/dev/peanuts/app/Api29.java'))
         for x in ('Motion.ENTER', 'Motion.EXIT', 'Motion.OUT', 'Motion.on()'):
             self.assertIn(x, pills, "the app's motion: " + x)
         self.assertNotIn('Haptics', pills, 'no vibration')
@@ -112,7 +113,7 @@ class Wiring(unittest.TestCase):
         self.assertIn('"sample" + i, false, false);', p, "the samples are the launcher's pills, each its own")
         self.assertIn('"This one waited its turn"', p)
         self.assertIn('margin = side;', p, 'over the game as near the top or bottom edge as the sides')
-        self.assertIn('wi.getInsets(WindowInsets.Type.systemBars())', p, 'clear of the system bars where they show')
+        self.assertIn('dev.peanuts.app.Api29.insets(wi, dev.peanuts.app.Api29.BARS)', p, 'clear of the system bars where they show')
         self.assertIn('In the app they always show at the top center', read(UI / 'SettingsHelp.java'))
 
     def test_settings(self):

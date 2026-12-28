@@ -1,5 +1,7 @@
 package dev.peanuts.ingame;
 
+import android.os.Build;
+
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Context;
@@ -137,7 +139,7 @@ public final class OverlayLook {
             say();
         }
 
-        private void say() { setContentDescription("Position"); setStateDescription(HudSettings.SPOT_NAMES[at]); }
+        private void say() { setContentDescription("Position"); if (Build.VERSION.SDK_INT >= 30) setStateDescription(HudSettings.SPOT_NAMES[at]); }   // API 30
 
         void picture(Bitmap b) { game = b; invalidate(); }
 

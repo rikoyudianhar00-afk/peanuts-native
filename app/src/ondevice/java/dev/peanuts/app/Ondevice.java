@@ -397,7 +397,7 @@ final class Ondevice {
             status.setText(notIncluded != null ? notIncluded : failed ? job.failureSummary() : job.statusText(alive));   // show the tool error beside Share build log
             int pct = (int) Math.round(job.overall() * 1000);
             bar.setProgress(pct);
-            bar.setStateDescription((pct / 10) + " percent");
+            if (android.os.Build.VERSION.SDK_INT >= 30) bar.setStateDescription((pct / 10) + " percent");   // API 30
             detail.setText(job.detailText());
             bar.setVisibility(notIncluded != null ? View.GONE : View.VISIBLE);
             detail.setVisibility(notIncluded != null ? View.GONE : View.VISIBLE);

@@ -120,7 +120,8 @@ class Library(unittest.TestCase):
         self.assertIn('item.content(UserFace.box(', profile, 'the face in the bar\'s cell')
         self.assertNotIn('screensOffButton', main + self.src, 'Screens off is on the Builds page only')
         dock = (UI / 'HomeDock.java').read_text(encoding='utf-8')
-        self.assertIn('WindowInsets.Type.ime()', dock, 'the search field stays above the keyboard')
+        self.assertIn('dev.peanuts.app.Api29.insets(in, dev.peanuts.app.Api29.IME)', dock, 'the search field stays above the keyboard (Api29.insets: WindowInsets.Type.ime is API 30)')
+        self.assertIn('WindowInsets.Type.ime()', (REPO / 'app/src/main/java/dev/peanuts/app/Api29.java').read_text(encoding='utf-8'))
 
     def test_build_all_only_with_something_to_build(self):
         # a library whose games were all built showed Build all, which then said "Every game is built": a ready game counts only when its pack is behind

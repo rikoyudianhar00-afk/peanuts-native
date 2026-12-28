@@ -5,7 +5,6 @@ import android.app.ActivityManager;
 import android.app.ActivityOptions;
 import android.content.Context;
 import android.content.Intent;
-import android.hardware.display.DeviceProductInfo;
 import android.hardware.display.DisplayManager;
 import android.os.Build;
 import android.util.DisplayMetrics;
@@ -164,8 +163,27 @@ public final class Screens {
         return ScreenRole.UNKNOWN;
     }
 
-    private static DeviceProductInfo productInfo(Display d) {
-        try { return d.getDeviceProductInfo(); } catch (RuntimeException e) { return null; }
+    private static Method productInfoMethod;
+    private static boolean productInfoLooked;
+
+    /**
+     * Display.getDeviceProductInfo() (API 31) as {maker, name}, or null when there is none or on API 29 (the call and the class do not exist there).
+     * Read by reflection, like type(), so ScreenRole and this class never link against android.hardware.display.DeviceProductInfo on Android 10.
+     */
+    private static String[] productInfo(Display d) {
+        if (d == null || Build.VERSION.SDK_INT < 31) return null;
+        try {
+            if (!productInfoLooked) { productInfoLooked = true; productInfoMethod = Display.class.getMethod("getDeviceProductInfo"); }
+            if (productInfoMethod == null) return null;
+            Object p = productInfoMethod.invoke(d);
+            if (p == null) return null;
+            Method maker = p.getClass().getMethod("getManufacturerPnpId"), name = p.getClass().getMethod("getName");
+            return new String[] { (String) maker.invoke(p), (String) name.invoke(p) };
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+            if (productInfoMethod != null) Log.w(Companion.TAG, "display product info not readable: " + e);
+            productInfoMethod = null;
+            return null;
+        }
     }
 
     @SuppressWarnings("deprecation")
@@ -199,11 +217,11 @@ public final class Screens {
         if (d == null) return "none";
         DisplayMetrics m = new DisplayMetrics();
         d.getRealMetrics(m);
-        DeviceProductInfo p = productInfo(d);
+        String[] p = productInfo(d);
         Display.Mode mode = d.getMode();
         return "display " + d.getDisplayId() + " \"" + d.getName() + "\" " + ScreenRole.typeName(type(d)) + ", " + m.widthPixels + "x" + m.heightPixels
-                + " at " + Math.round(mode.getRefreshRate()) + " Hz, " + String.format(java.util.Locale.ROOT, "%.1f in", inches(d))
-                + (p != null ? ", maker " + p.getManufacturerPnpId() + " \"" + p.getName() + "\"" : ", no maker")
+                + " at " + (mode == null ? 0 : Math.round(mode.getRefreshRate())) + " Hz, " + String.format(java.util.Locale.ROOT, "%.1f in", inches(d))
+                + (p != null ? ", maker " + p[0] + " \"" + p[1] + "\"" : ", no maker")
                 + ((d.getFlags() & Display.FLAG_PRESENTATION) != 0 ? ", presentation" : "") + ((d.getFlags() & Display.FLAG_PRIVATE) != 0 ? ", private" : "")
                 + ": " + ScreenRole.name(role(c, d));
     }

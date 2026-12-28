@@ -1056,11 +1056,7 @@ public final class MainActivity extends Activity {
     }
 
     private void openAccessSettings() {
-        try {
-            startActivity(new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:" + getPackageName())));
-        } catch (Exception e) {
-            startActivity(new Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION));
-        }
+        Api29.openAllFiles(this);   // Android 11+ All files access page; Android 10 asks for the storage permission
     }
 
     /** A game in app storage (Copy into the app, GameCopy) or a .nup picked in place (PickedNup: its stand-in path is in app storage) is read without All files access */

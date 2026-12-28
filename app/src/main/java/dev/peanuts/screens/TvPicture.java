@@ -2,6 +2,7 @@ package dev.peanuts.screens;
 
 import android.app.Activity;
 import android.graphics.Rect;
+import android.os.Build;
 import android.util.Log;
 import android.view.SurfaceView;
 import android.view.View;
@@ -27,7 +28,7 @@ public final class TvPicture {
     public static void fit(Activity a) {
         try {
             boolean tv = Screens.onTv(a);
-            a.getWindow().setPreferMinimalPostProcessing(tv);
+            if (Build.VERSION.SDK_INT >= 30) a.getWindow().setPreferMinimalPostProcessing(tv);   // API 30; Android 10 has no HDMI game mode request
             SurfaceView v = surface(a.getWindow().getDecorView());
             if (v == null) return;
             Rect b = dev.peanuts.app.Api29.windowBounds(a.getWindowManager());

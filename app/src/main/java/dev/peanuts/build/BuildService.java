@@ -1,5 +1,8 @@
 package dev.peanuts.build;
 
+import android.os.Build;
+import dev.peanuts.app.ExitInfo;
+
 import android.app.ActivityManager;
 import android.app.Notification;
 import android.app.NotificationChannel;
@@ -410,7 +413,7 @@ public final class BuildService extends Service {
         long at = System.currentTimeMillis() + BuildQueue.untilNight(java.util.Calendar.getInstance());
         try {
             if (!on) am.cancel(pi);
-            else if (am.canScheduleExactAlarms()) { am.setExactAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, at, pi); return true; }
+            else if (Build.VERSION.SDK_INT >= 31 && am.canScheduleExactAlarms()) { am.setExactAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, at, pi); return true; }   // API 31; Android 10/11 use the inexact alarm below
             else am.setAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, at, pi);
         } catch (RuntimeException e) { Log.w(TAG, "queue: the night's alarm: " + e); }
         return false;
@@ -451,7 +454,7 @@ public final class BuildService extends Service {
         boolean cut = next.cut;
         next.cut = false;
         String cutStep = next.step;
-        android.app.ApplicationExitInfo cutEnd = cut ? lastEnd(next.started) : null;
+        ExitInfo cutEnd = cut ? lastEnd(next.started) : null;
         q.start(next.id, System.currentTimeMillis());
         BuildQueue.Item got = q.get(next.id);   // the game asked again meanwhile keeps its place with the newer request
         final BuildQueue.Item it = got != null ? got : next;
@@ -462,10 +465,10 @@ public final class BuildService extends Service {
         wakeHeld(true);
         String place = q.placeText(it);
         main.post(() -> { if (worker != null) nm.notify(NOTE, note(it, 0, "Starting")); });
-        int cutReason = cutEnd == null ? 0 : cutEnd.getReason();
+        int cutReason = cutEnd == null ? 0 : cutEnd.reason;
         String cutThread = cutReason == BuildWatch.CRASH_NATIVE ? crashThread(cutEnd) : null;   // the thread that crashed, from its tombstone
         if (cut) BuildLogShare.line(this, it.titleId(), "queue: the last run of " + name + " ended with the app's process in its " + (cutStep.isEmpty() ? "first" : cutStep) + " step ("
-                + (cutEnd == null ? "Android has no record of why" : BuildLogBundle.reason(cutReason) + ", status " + cutEnd.getStatus() + (cutEnd.getDescription() == null ? "" : ", " + cutEnd.getDescription()))
+                + (cutEnd == null ? "Android has no record of why" : BuildLogBundle.reason(cutReason) + ", status " + cutEnd.status + (cutEnd.description == null ? "" : ", " + cutEnd.description))
                 + (cutThread == null ? "" : ", in the thread " + cutThread) + "); start " + it.tries + " of " + BuildQueue.MAX_TRIES);
         String[] end;
         if (cut && BuildWatch.stopsAtOnce(cutReason, cutStep, cutThread)) {
@@ -501,25 +504,22 @@ public final class BuildService extends Service {
         BuildPipeline.finish(fid, ok, message, code);
     }
 
-    /** Android's record of how this app's own process ended since `since` (wall clock, ms), the newest such end; null when there is none */
-    private android.app.ApplicationExitInfo lastEnd(long since) {
-        if (since <= 0) return null;
+    /** Android's record of how this app's own process ended since `since` (wall clock, ms), the newest such end; null when there is none or on API 29 */
+    private ExitInfo lastEnd(long since) {
+        if (since <= 0 || android.os.Build.VERSION.SDK_INT < 30) return null;
         try {
             ActivityManager am = getSystemService(ActivityManager.class);
             if (am == null) return null;
-            for (android.app.ApplicationExitInfo e : am.getHistoricalProcessExitReasons(getPackageName(), 0, 16)) {
-                if (e.getTimestamp() < since) break;   // Android returns the newest end first
-                if (getPackageName().equals(e.getProcessName())) return e;
-            }
+            return ExitInfo.newest(this, getPackageName(), 0, since);
         } catch (RuntimeException e) { Log.w(TAG, "queue: Android's record of the app's end: " + e); }
         return null;
     }
 
     /** The name of the thread a native crash happened in, from its tombstone (Android 12+ keeps it with the record); null when it has none */
-    private static String crashThread(android.app.ApplicationExitInfo e) {
+    private static String crashThread(ExitInfo e) {
         if (e == null) return null;
-        try { return BuildWatch.crashThread(e.getTraceInputStream(), 32 << 20); }
-        catch (IOException | RuntimeException x) { return null; }
+        try { return BuildWatch.crashThread(e.trace(), 32 << 20); }
+        catch (RuntimeException x) { return null; }
     }
 
     /** Where the import of r writes its .part (stepImport's tmp: beside the .nup it makes), null when r imports nothing */

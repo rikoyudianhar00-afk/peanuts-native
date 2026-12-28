@@ -1,5 +1,7 @@
 package dev.peanuts.local;
 
+import android.os.Build;
+
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.Dialog;
@@ -100,7 +102,8 @@ public final class LocalPage {
             int width = v.getWidth() > 0 ? v.getWidth() : a.getResources().getDisplayMetrics().widthPixels;
             int s = Math.max(gutter, (width - i.left - i.right - max) / 2);
             v.setPadding(s + i.left, i.top + PUi.dp(a, 8), s + i.right, Math.max(i.bottom, ime) + PUi.dp(a, 16));
-            return WindowInsets.CONSUMED;
+            if (Build.VERSION.SDK_INT >= 30) return WindowInsets.CONSUMED;   // API 30
+            return in.consumeSystemWindowInsets();   // API 29
         });
         d.setContentView(root);
         Window w = d.getWindow();

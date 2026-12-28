@@ -90,7 +90,7 @@ public final class ArrangeScreens extends Dialog {
         super.onCreate(saved);
         Context c = getContext();
         getWindow().setBackgroundDrawable(new ColorDrawable(0));
-        getWindow().getAttributes().layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;   // as the game's window
+        dev.peanuts.app.Api29.cutoutAlways(getWindow());   // as the game's window
         dev.peanuts.app.Api29.edgeToEdge(getWindow());
         FrameLayout root = new FrameLayout(c);
         root.addView(new Board(c), new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));

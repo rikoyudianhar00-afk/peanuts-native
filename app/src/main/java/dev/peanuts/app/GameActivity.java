@@ -89,7 +89,7 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
     private AudioFocusRequest focus;
     private final AudioFocus focusState = new AudioFocus();
     private boolean requestFocus() { boolean g = audio.requestAudioFocus(focus) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED; focusState.requested(g); return g; }
-    private AudioManager.OnModeChangedListener audioMode;   // Play with other apps' sound: no focus, a phone call interrupts the sound through the audio mode (AudioFocus.interrupts)
+    private Object audioMode;   // Play with other apps' sound: no focus, a phone call interrupts the sound through the audio mode (AudioFocus.interrupts); the listener handle (API 31+)
     private volatile AudioDeviceCallback route;
     private boolean routeReady;
 
@@ -250,16 +250,23 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
      * (OverlayInset). The views get it as margins, the blocks the host draws as transparent margin in their bitmaps (Overlay.Block.inset)
      */
     private void insetOverlay(android.view.WindowInsets in) {
-        android.view.RoundedCorner tl = in.getRoundedCorner(android.view.RoundedCorner.POSITION_TOP_LEFT), tr = in.getRoundedCorner(android.view.RoundedCorner.POSITION_TOP_RIGHT),
-                bl = in.getRoundedCorner(android.view.RoundedCorner.POSITION_BOTTOM_LEFT);
+        // getRoundedCorner / RoundedCorner are API 31: on Android 10 only the display cutout and the window's insets apply
+        int tlRadius = 0, trRadius = 0, blRadius = 0;
+        if (Build.VERSION.SDK_INT >= 31) {
+            android.view.RoundedCorner tl = in.getRoundedCorner(android.view.RoundedCorner.POSITION_TOP_LEFT), tr = in.getRoundedCorner(android.view.RoundedCorner.POSITION_TOP_RIGHT),
+                    bl = in.getRoundedCorner(android.view.RoundedCorner.POSITION_BOTTOM_LEFT);
+            tlRadius = tl == null ? 0 : tl.getRadius();
+            trRadius = tr == null ? 0 : tr.getRadius();
+            blRadius = bl == null ? 0 : bl.getRadius();
+        }
         android.view.DisplayCutout cut = in.getDisplayCutout();
         int cl = cut == null ? 0 : cut.getSafeInsetLeft(), ct = cut == null ? 0 : cut.getSafeInsetTop(), cr = cut == null ? 0 : cut.getSafeInsetRight();
-        int[] a = OverlayInset.topLeft(tl == null ? 0 : tl.getRadius(), cl, ct), b = OverlayInset.topRight(tr == null ? 0 : tr.getRadius(), cr, ct);
+        int[] a = OverlayInset.topLeft(tlRadius, cl, ct), b = OverlayInset.topRight(trRadius, cr, ct);
         tagBlock.inset(a[0], a[1], 0);
         fpsBlock.inset(0, b[1], b[0]);
         margins(tag, a[0], a[1], 0);
         margins(fps, 0, b[1], b[0]);
-        int[] c = OverlayInset.topLeft(bl == null ? 0 : bl.getRadius(), cl, 0);   // the log block, bottom left: sideways by the corner, up by the same as a top one down
+        int[] c = OverlayInset.topLeft(blRadius, cl, 0);   // the log block, bottom left: sideways by the corner, up by the same as a top one down
         FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) overlay.getLayoutParams();
         if (lp.leftMargin != c[0] || lp.bottomMargin != c[1]) { lp.leftMargin = c[0]; lp.bottomMargin = c[1]; overlay.requestLayout(); }
     }
@@ -1430,7 +1437,7 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
         if (usbPads != null) { usbPads.stop(); usbPads = null; }
         if (audio != null) {
             if (focus != null) audio.abandonAudioFocusRequest(focus);
-            if (audioMode != null) { audio.removeOnModeChangedListener(audioMode); audioMode = null; }   // Play with other apps' sound
+            if (audioMode != null) { dev.peanuts.app.Api29.removeAudioModeListener(audio, audioMode); audioMode = null; }   // Play with other apps' sound
             if (route != null) { audio.unregisterAudioDeviceCallback(route); route = null; }
         }
         if (activeInstance == this) activeInstance = null;
@@ -1718,9 +1725,8 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
         // Settings › App › Extras › Play with other apps' sound (PeanutsPrefs.mixAudio, off by default; #819). On: no audio focus, so the game plays
         // beside a video in picture-in-picture or music, and only a phone call interrupts it, through the audio mode (AudioFocus.interrupts), which also ends an
         // interruption the screen that went saw once the call is over. Off: the focus request below, as before
-        if (dev.peanuts.PeanutsPrefs.mixAudio(this)) {
-            audioMode = m -> Native.audioInterrupt(AudioFocus.interrupts(m));
-            audio.addOnModeChangedListener(getMainExecutor(), audioMode);
+        if (dev.peanuts.PeanutsPrefs.mixAudio(this) && Build.VERSION.SDK_INT >= 31) {   // the audio mode listener is API 31; Android 10/11 keep audio focus below
+            audioMode = dev.peanuts.app.Api29.addAudioModeListener(audio, getMainExecutor(), m -> Native.audioInterrupt(AudioFocus.interrupts(m)));
             Native.audioInterrupt(AudioFocus.interrupts(audio.getMode()));
             Native.note("audio: playing with other apps' sound, no audio focus (Settings › App › Extras)");
         } else {
@@ -1955,13 +1961,13 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
         // The activity's display is what counts: screen recording, casting and virtual displays appear in DisplayManager.getDisplays() and must not unlock the phone.
         android.view.Display d = dev.peanuts.app.Api29.display(this);
         if (d != null && d.getDisplayId() != android.view.Display.DEFAULT_DISPLAY) return false;
-        android.graphics.Rect b = getWindowManager().getMaximumWindowMetrics().getBounds();
+        android.graphics.Rect b = dev.peanuts.app.Api29.maxWindowBounds(getWindowManager());
         return GameOrientation.fixedLandscape(b.width(), b.height(), getResources().getDisplayMetrics().density, Prefs.rotationAuto(this));
     }
 
     /** Full screen: the status and navigation bars (and the swipe handle) are hidden, a swipe from the edge shows them for a moment; the picture also runs under a display cutout */
     private void immersive() {
-        getWindow().getAttributes().layoutInDisplayCutoutMode = android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
+        dev.peanuts.app.Api29.cutoutAlways(getWindow());
         dev.peanuts.app.Api29.edgeToEdge(getWindow());
         dev.peanuts.app.Api29.hideBars(getWindow());
     }
@@ -1976,7 +1982,7 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
         // frame (Choreographer): up to one display refresh late (16.7 ms at 60 Hz), later when the main thread is busy then. Unbuffered, each reaches onGenericMotionEvent
         // and the host (Native.axes) as it arrives; the game reads it at its next input read. Button presses (key events) were never batched. Asked of the window's root
         // once it is attached (focus), so its ViewRootImpl takes it (View.requestUnbufferedDispatch(int), API 30)
-        if (hasFocus) getWindow().getDecorView().requestUnbufferedDispatch(InputDevice.SOURCE_CLASS_JOYSTICK);
+        if (hasFocus) dev.peanuts.app.Api29.unbufferedJoy(getWindow().getDecorView());
     }
 
     @Override public void onTopResumedActivityChanged(boolean top) { super.onTopResumedActivityChanged(top); topResumed = top; if (top) dev.peanuts.companion.Companion.gameOnTop(this); else if (started) pinStart(); }   // back in front (Recents may have moved it to another display): the game goes back to its display, the companion where it belongs (#183)

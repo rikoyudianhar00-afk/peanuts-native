@@ -1,5 +1,7 @@
 package dev.peanuts.ui;
 
+import android.os.Build;
+
 import android.app.Activity;
 import android.content.Context;
 import android.graphics.Bitmap;
@@ -171,13 +173,13 @@ final class ReleaseView {
         row.setClickable(true);
         row.setFocusable(true);
         row.setContentDescription(b.text);
-        row.setStateDescription("Closed");
+        if (Build.VERSION.SDK_INT >= 30) row.setStateDescription("Closed");   // API 30
         row.setOnClickListener(Haptics.on(Haptics.Word.TICK, v -> {
             boolean open = inside.getVisibility() != View.VISIBLE;
             if (open && inside.getChildCount() == 0) fill(a, inside, b.inside, pictures);
             inside.setVisibility(open ? View.VISIBLE : View.GONE);
             arrow.setRotation(open ? -90 : 90);
-            row.setStateDescription(open ? "Open" : "Closed");
+            if (Build.VERSION.SDK_INT >= 30) row.setStateDescription(open ? "Open" : "Closed");   // API 30
         }));
         LinearLayout.LayoutParams lp = PUi.fill();
         lp.topMargin = lp.bottomMargin = PUi.dp(a, 8);

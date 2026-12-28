@@ -55,7 +55,7 @@ final class PadMotion {
         if (pads.containsKey(deviceId)) return;
         InputDevice d = InputDevice.getDevice(deviceId);
         if (d == null) return;
-        SensorManager sm = d.getSensorManager();
+        SensorManager sm = dev.peanuts.app.Api29.sensorManager(d);   // API 31; null on API 29
         Sensor acc = sm == null ? null : sm.getDefaultSensor(Sensor.TYPE_ACCELEROMETER), gyro = sm == null ? null : sm.getDefaultSensor(Sensor.TYPE_GYROSCOPE);
         if (acc == null || gyro == null) {
             List<Sensor> all = sm == null ? null : sm.getSensorList(Sensor.TYPE_ALL);

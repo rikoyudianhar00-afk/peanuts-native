@@ -1,5 +1,7 @@
 package dev.peanuts.online;
 
+import android.os.Build;
+
 import android.app.Activity;
 import android.content.Context;
 import android.content.res.Configuration;
@@ -321,12 +323,12 @@ final class AccountPage {
         r.setFocusable(true);
         r.setClickable(true);
         r.setContentDescription(label);
-        r.setStateDescription(on ? NextendoText.ON : NextendoText.OFF);
+        if (Build.VERSION.SDK_INT >= 30) r.setStateDescription(on ? NextendoText.ON : NextendoText.OFF);   // API 30
         r.setOnClickListener(Feel.row(v -> {
             boolean to = !s.isChecked();
             if (!kept.test(to)) { Feel.refused(c); dev.peanuts.ui.Toasts.makeText(c, NextendoText.NOT_KEPT, android.widget.Toast.LENGTH_SHORT).show(); return; }
             s.setChecked(to);
-            r.setStateDescription(to ? NextendoText.ON : NextendoText.OFF);
+            if (Build.VERSION.SDK_INT >= 30) r.setStateDescription(to ? NextendoText.ON : NextendoText.OFF);   // API 30
         }));
         card.addView(r, PUi.fill());
     }

@@ -811,7 +811,7 @@ public final class Library {
             if (sm == null) return null;
             String target = new File(path).getCanonicalPath();
             for (StorageVolume v : sm.getStorageVolumes()) {
-                File dir = v.getDirectory();
+                File dir = dev.peanuts.app.Api29.storageDirectory(v);   // API 30; null on API 29
                 if (dir == null) continue;
                 String root = dir.getCanonicalPath();
                 if (target.equals(root) || target.startsWith(root + File.separator)) return Boolean.TRUE;
@@ -890,7 +890,7 @@ public final class Library {
             if (sm == null) return true;
             String path = dir.getCanonicalPath();
             for (StorageVolume v : sm.getStorageVolumes()) {
-                File d = v.getDirectory();
+                File d = dev.peanuts.app.Api29.storageDirectory(v);   // API 30; null on API 29
                 if (d != null && path.equals(d.getCanonicalPath())) return true;
             }
             return false;

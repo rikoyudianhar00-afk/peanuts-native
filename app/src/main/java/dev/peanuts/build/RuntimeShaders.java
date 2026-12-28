@@ -1,5 +1,7 @@
 package dev.peanuts.build;
 
+import android.os.Build;
+
 import android.app.ActivityManager;
 import android.content.Context;
 import android.content.Intent;
@@ -169,6 +171,7 @@ final class RuntimeShaders {
 
     /** Whether a ":game" process has ended since the wall-clock time from, by Android's own records; its end goes to the log */
     private boolean ended(long from) {
+        if (Build.VERSION.SDK_INT < 30) return false;   // ApplicationExitInfo is API 30; Android 10 has no record
         try {
             ActivityManager am = c.getSystemService(ActivityManager.class);
             if (am != null) for (android.app.ApplicationExitInfo e : am.getHistoricalProcessExitReasons(c.getPackageName(), 0, 16)) {

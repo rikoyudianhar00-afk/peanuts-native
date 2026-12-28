@@ -1,8 +1,8 @@
 package dev.peanuts.build;
 
 import android.app.ActivityManager;
-import android.app.ApplicationExitInfo;
 import android.content.Context;
+import dev.peanuts.app.ExitInfo;
 import android.content.SharedPreferences;
 import android.os.Build;
 
@@ -231,28 +231,32 @@ public final class BuildLogShare {
 
     /** The newest exits of each of the app's processes into lines, and the newest ANR trace of each into traces (file name, text) */
     static void exits(Context c, List<String> lines, Map<String, String> traces) {
+        if (Build.VERSION.SDK_INT < 30) {   // ApplicationExitInfo is API 30; Android 10 keeps no exit history
+            lines.add("Android 10: Android keeps no exit history for apps here.");
+            return;
+        }
         ActivityManager am = c.getSystemService(ActivityManager.class);
-        List<ApplicationExitInfo> l;
-        try { l = am == null ? null : am.getHistoricalProcessExitReasons(c.getPackageName(), 0, 0); }
+        List<ExitInfo> l;
+        try { l = am == null ? null : ExitInfo.history(c, c.getPackageName(), 0, 0); }
         catch (RuntimeException e) { lines.add("Android did not say: " + e); return; }
         if (l == null || l.isEmpty()) { lines.add("Android has no record of an ended process of this app."); return; }
-        Map<String, List<ApplicationExitInfo>> by = new LinkedHashMap<>();
-        for (ApplicationExitInfo e : l) by.computeIfAbsent(e.getProcessName() == null ? "?" : e.getProcessName(), k -> new ArrayList<>()).add(e);
-        for (Map.Entry<String, List<ApplicationExitInfo>> p : by.entrySet()) {
-            List<ApplicationExitInfo> es = new ArrayList<>(p.getValue());
-            es.sort(Comparator.comparingLong(ApplicationExitInfo::getTimestamp).reversed());
+        Map<String, List<ExitInfo>> by = new LinkedHashMap<>();
+        for (ExitInfo e : l) by.computeIfAbsent(e.processName == null ? "?" : e.processName, k -> new ArrayList<>()).add(e);
+        for (Map.Entry<String, List<ExitInfo>> p : by.entrySet()) {
+            List<ExitInfo> es = new ArrayList<>(p.getValue());
+            es.sort(Comparator.comparingLong((ExitInfo e) -> e.timestamp).reversed());
             String proc = p.getKey(), shortName = proc.startsWith(c.getPackageName()) ? proc.substring(c.getPackageName().length()) : proc;
             lines.add((shortName.isEmpty() ? "main" : shortName) + " (" + proc + "), " + es.size() + " kept by Android:");
             boolean traced = false;
             for (int i = 0; i < Math.min(EXITS_PER_PROCESS, es.size()); i++) {
-                ApplicationExitInfo e = es.get(i);
-                String meaning = BuildLogBundle.meaning(e.getReason(), e.getStatus());
-                lines.add("  " + BuildLogBundle.time(e.getTimestamp()) + ": " + BuildLogBundle.reason(e.getReason()) + (meaning.isEmpty() ? "" : " (" + meaning + ")")
-                        + " status " + e.getStatus() + ", importance " + BuildLogBundle.importance(e.getImportance()) + ", pss " + e.getPss() / 1024 + " MB, rss " + e.getRss() / 1024
-                        + " MB, pid " + e.getPid() + (e.getDescription() == null || e.getDescription().isEmpty() ? "" : ", \"" + e.getDescription().replace('\n', ' ') + "\""));
-                if (!traced && e.getReason() == ApplicationExitInfo.REASON_ANR) {
+                ExitInfo e = es.get(i);
+                String meaning = BuildLogBundle.meaning(e.reason, e.status);
+                lines.add("  " + BuildLogBundle.time(e.timestamp) + ": " + BuildLogBundle.reason(e.reason) + (meaning.isEmpty() ? "" : " (" + meaning + ")")
+                        + " status " + e.status + ", importance " + BuildLogBundle.importance(e.importance) + ", pss " + e.pss / 1024 + " MB, rss " + e.rss / 1024
+                        + " MB, pid " + e.pid + (e.description == null || e.description.isEmpty() ? "" : ", \"" + e.description.replace('\n', ' ') + "\""));
+                if (!traced && e.reason == ExitInfo.REASON_ANR) {
                     traced = true;
-                    try (InputStream in = e.getTraceInputStream()) {
+                    try (InputStream in = e.trace()) {
                         if (in != null) {
                             byte[] b = new byte[512 << 10];
                             int n = 0;
@@ -294,7 +298,7 @@ public final class BuildLogShare {
 
         s.head("Phone");
         s.kv("model", Build.MANUFACTURER + " " + Build.MODEL + " (" + Build.DEVICE + ")");
-        s.kv("chip", Build.SOC_MANUFACTURER + " " + Build.SOC_MODEL);
+        s.kv("chip", dev.peanuts.app.Api29.soc());   // SOC_MANUFACTURER/SOC_MODEL are API 31; Build.HARDWARE on API 29
         s.kv("android", Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT + ")");
         s.kv("memory", "total " + total + " MB, available " + avail + " MB, swap " + BuildMemory.meminfoMb(meminfo, "SwapFree") + " of " + BuildMemory.meminfoMb(meminfo, "SwapTotal") + " MB free");
         ActivityManager am = c.getSystemService(ActivityManager.class);

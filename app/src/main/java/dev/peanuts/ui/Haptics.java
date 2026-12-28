@@ -114,18 +114,20 @@ final class Haptics {
         Vibrator vib = vibrator;
         if (vib == null || !vib.hasVibrator()) return;
         try {
-            if (primitives == null) primitives = vib.areAllPrimitivesSupported(VibrationEffect.Composition.PRIMITIVE_TICK, VibrationEffect.Composition.PRIMITIVE_CLICK,
-                    VibrationEffect.Composition.PRIMITIVE_LOW_TICK, VibrationEffect.Composition.PRIMITIVE_QUICK_RISE);
-            VibrationEffect e;
-            if (primitives && w == Word.TICK) e = VibrationEffect.startComposition().addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.4f).compose();
-            else if (primitives && w == Word.CLICK) e = VibrationEffect.startComposition().addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 0.7f).compose();
-            else if (primitives && w == Word.EDGE) e = VibrationEffect.startComposition().addPrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, 0.5f).compose();
-            else if (primitives && w == Word.DONE) e = VibrationEffect.startComposition().addPrimitive(VibrationEffect.Composition.PRIMITIVE_QUICK_RISE, 0.5f)
-                    .addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 0.8f, 40).compose();
-            else e = VibrationEffect.createPredefined(w == Word.HEAVY ? VibrationEffect.EFFECT_HEAVY_CLICK : w == Word.REJECT ? VibrationEffect.EFFECT_DOUBLE_CLICK
+            VibrationEffect e = null;
+            if (Build.VERSION.SDK_INT >= 30) {   // composition primitives (and their queries) are API 30; Android 10 uses a predefined effect
+                if (primitives == null) primitives = vib.areAllPrimitivesSupported(VibrationEffect.Composition.PRIMITIVE_TICK, VibrationEffect.Composition.PRIMITIVE_CLICK,
+                        VibrationEffect.Composition.PRIMITIVE_LOW_TICK, VibrationEffect.Composition.PRIMITIVE_QUICK_RISE);
+                if (primitives && w == Word.TICK) e = VibrationEffect.startComposition().addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.4f).compose();
+                else if (primitives && w == Word.CLICK) e = VibrationEffect.startComposition().addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 0.7f).compose();
+                else if (primitives && w == Word.EDGE) e = VibrationEffect.startComposition().addPrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, 0.5f).compose();
+                else if (primitives && w == Word.DONE) e = VibrationEffect.startComposition().addPrimitive(VibrationEffect.Composition.PRIMITIVE_QUICK_RISE, 0.5f)
+                        .addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 0.8f, 40).compose();
+            }
+            if (e == null) e = VibrationEffect.createPredefined(w == Word.HEAVY ? VibrationEffect.EFFECT_HEAVY_CLICK : w == Word.REJECT ? VibrationEffect.EFFECT_DOUBLE_CLICK
                     : w == Word.TICK || w == Word.EDGE ? VibrationEffect.EFFECT_TICK : VibrationEffect.EFFECT_CLICK);
             if (Build.VERSION.SDK_INT >= 33) vib.vibrate(e, VibrationAttributes.createForUsage(VibrationAttributes.USAGE_TOUCH));
-            else vib.vibrate(e);   // Android 12: VibrationAttributes is API 33; the vibrator's default usage
+            else vib.vibrate(e);   // Android 10-12: VibrationAttributes is API 33; the vibrator's default usage
         } catch (RuntimeException ignored) { /* no effect on this motor: silence */ }
     }
 
